@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-viber',
   name = 'Viber gestures',
   author = 'Suyog Dhungel',
-  version = '6',
+  version = '7',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Record, send and cancel voice messages in Viber with a swipe, though its button can\'t be focused.',
@@ -41,6 +41,12 @@ local function uptime()
   return ok and t or os.time() * 1000
 end
 
+-- Says what went wrong and has it written down for the gesture report.
+local function failed(text)
+  if shell and shell.report then shell.report(text) end
+  sf.speak(text)
+end
+
 -- What the last tries did, for the focus report. No names of people or texts.
 local function note(text)
   if not shell then return end
@@ -74,6 +80,21 @@ local function microphone()
   return nil
 end
 
+-- A private field of SandFly's service. The service that runs is TalkBackService, which is only a
+-- small class on top of SandFlyService, so the field is looked for in the classes below it too.
+local function inner(s, name)
+  local class = s:getClass()
+  for _ = 1, 4 do
+    local ok, field = pcall(function() return class:getDeclaredField(name) end)
+    if ok and field then
+      field:setAccessible(true)
+      return field:get(s)
+    end
+    class = class:getSuperclass()
+  end
+  error('no field ' .. name)
+end
+
 local function fingerUp()
   -- First the finger of the swipe itself has to be gone: opened too early, SandFly never hears it
   -- lift, and then holds back every later touch of a script. If it is still waiting, tell it.
@@ -84,7 +105,7 @@ local function fingerUp()
       sf.sleep(100)
     end
     note('finger never lifted')
-    local field = Monitor:getDeclaredField('fingerDown')
+    local field = service():getClass():getClassLoader():loadClass('io.github.aaron_gh.sandfly.screenreader.TouchInteractionMonitor'):getDeclaredField('fingerDown')
     field:setAccessible(true)
     field:setBoolean(nil, false)
   end)
@@ -98,9 +119,7 @@ local function closeScreen()
     local Lock = java.import('io.github.aaron_gh.sandfly.screenreader.Feedback$PassThroughMode$Action').LOCK_PASS_THROUGH
     if java.import('io.github.aaron_gh.sandfly.screenreader.macros.PassThroughTouch'):isRunning() then return end
     local s = service()
-    local field = s:getClass():getDeclaredField('pipeline')
-    field:setAccessible(true)
-    field:get(s):getFeedbackReturner():returnFeedback(nil, Part:passThroughMode(Lock, java.new(java.import('android.graphics.Region'))))
+    inner(s, 'pipeline'):getFeedbackReturner():returnFeedback(nil, Part:passThroughMode(Lock, java.new(java.import('android.graphics.Region'))))
   end)
 end
 
@@ -112,9 +131,7 @@ local function wholeScreen(touch)
   local answer, pipeline, Part, Lock
   local ready = pcall(function()
     local s = service()
-    local field = s:getClass():getDeclaredField('pipeline')
-    field:setAccessible(true)
-    pipeline = field:get(s)
+    pipeline = inner(s, 'pipeline')
     Part = java.import('io.github.aaron_gh.sandfly.screenreader.Feedback')
     Lock = java.import('io.github.aaron_gh.sandfly.screenreader.Feedback$PassThroughMode$Action').LOCK_PASS_THROUGH
     local b = s:getSystemService('window'):getMaximumWindowMetrics():getBounds()
@@ -275,7 +292,7 @@ local function holdAndSwipeUp(find, seen, name)
       if item then break end
       sf.sleep(200)
     end
-    if not item then sf.speak('Recording did not start') break end
+    if not item then failed('Recording did not start') break end
     local mute = sf.feedback.mute({ speech = true, sounds = true }, 4000)
     if focusOn(item) then sf.commands.run('HOLD_SWIPE_UP_ON_ITEM') end
     local was, steady = false, 0
@@ -292,8 +309,8 @@ local function holdAndSwipeUp(find, seen, name)
     pcall(function() mute.release() end)
     note(name .. ', try ' .. try .. ', recorded ' .. tostring(was) .. ', locked ' .. tostring(good))
     if good then break end
-    if was then sf.speak('It recorded but did not lock. A short message may have been sent') break end
-    if try == 3 then sf.speak('Recording did not start') end
+    if was then failed('It recorded but did not lock. A short message may have been sent') break end
+    if try == 3 then failed('Recording did not start') end
   end
   -- Back to where he was, without a word.
   if before then
@@ -315,7 +332,7 @@ local function clickUntil(item, want, done)
     pcall(way)
     if becomes(want) ~= false then say(done) return true end
   end
-  sf.speak(done .. ': did not work')
+  failed(done .. ': did not work')
   return true
 end
 
@@ -398,11 +415,11 @@ local function holdUntilRecording(place, seen, ways)
       if good >= 3 then return true, x end        -- locked: it goes on without the finger
     end
     if was then
-      sf.speak('It recorded but did not lock. A short message may have been sent')
+      failed('It recorded but did not lock. A short message may have been sent')
       return false
     end
   end
-  sf.speak('Recording did not start')
+  failed('Recording did not start')
   return false
 end
 
@@ -429,7 +446,7 @@ local function telegram(mode)
         if cancel then press(cancel) end
         gone = becomes(false)
       end
-      say(gone ~= false and 'Cancelled' or 'It was not cancelled')
+      if gone == false then failed('It was not cancelled') else say('Cancelled') end
       return true
     end
     local rank, item = look({ named('Cancel voice recording'), named('Stop', true), named('Unread Messages') })
@@ -462,7 +479,7 @@ local function telegram(mode)
       press(button)
       if becomes(false) ~= false then say('Sent') return true end
     end
-    if sending then sf.speak('It was not sent') return true end
+    if sending then failed('It was not sent') return true end
     -- Nothing was sent, so something else uses the microphone.
     others = microphones() or 0
     note('microphone in use elsewhere ' .. others)
@@ -643,14 +660,14 @@ local function hidden(app, mode, package)
   local f = box()
   local typed = f and f.text and f.text ~= '' and f.text ~= f.hint and not f.text:find('^Message') and not f.text:find('^Write') and not f.text:find('^Type')
   if on or typed then                             -- Send is where the microphone was
-    if not app.across then sf.speak('Send button not found') return true end
+    if not app.across then failed('Send button not found') return true end
     local x, y = place(app, package)
     if x then
       wholeScreen(function() return sf.touch.tap(x, y) end)
       say('Sent')
       return true
     end
-    sf.speak('Send button not found')
+    failed('Send button not found')
     return true
   end
   if not f and not byId(app.voice) then return false end

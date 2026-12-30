@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-fancy-text',
   name = 'Fancy text reader',
   author = 'Suyog Dhungel',
-  version = '1',
+  version = '2',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Reads fancy letters, such as bold or circled ones made from symbols, as plain letters.',
@@ -45,23 +45,36 @@ local function letter(c)
   return plain[c]
 end
 
-function M.fix(text)
-  if type(text) ~= 'string' or not text:find('[\xC7\xCC\xC9\xCA\xCB\xE1\xE2\xEA\xEF\xF0]') or not utf8.len(text) then return nil end
-  local codes = {}
-  for _, c in utf8.codes(text) do codes[#codes + 1] = c end
-  local out, changed = {}, false
-  for i, c in ipairs(codes) do
-    local new = letter(c)
-    -- 🅰 🅱 🅾 🅿 are also emoji, so these squares count only next to another one.
-    if c >= 0x1F170 and c <= 0x1F189 then
-      local function square(x) return x and x >= 0x1F170 and x <= 0x1F189 end
-      if square(codes[i - 1]) or square(codes[i + 1]) then new = string.char(65 + c - 0x1F170) end
-    end
-    if (c >= 0x332 and c <= 0x338) then new = '' end        -- lines drawn through or under letters
-    if new then changed = true end
-    out[i] = new or utf8.char(c)
+local known = {}                                  -- symbol to letter, so that each is worked out once
+local function one(mark)
+  local new = known[mark]
+  if new == nil then
+    local c = utf8.codepoint(mark)
+    new = c >= 0x332 and c <= 0x338 and '' or letter(c) or false       -- '': lines through or under letters
+    known[mark] = new
   end
-  return changed and table.concat(out) or nil
+  return new or nil
+end
+
+-- 🅰 🅱 🅾 🅿 are also emoji, so these squares count only next to another one.
+local function squares(text)
+  local codes, out = {}, {}
+  for _, c in utf8.codes(text) do codes[#codes + 1] = c end
+  local function square(x) return x and x >= 0x1F170 and x <= 0x1F189 end
+  for i, c in ipairs(codes) do
+    out[i] = square(c) and (square(codes[i - 1]) or square(codes[i + 1])) and string.char(65 + c - 0x1F170) or utf8.char(c)
+  end
+  return table.concat(out)
+end
+
+-- SandFly gives scripts 30 milliseconds before each phrase, so this must be quick: only the
+-- symbols are looked at, and long texts, which are not written in fancy letters, not at all.
+function M.fix(text)
+  if type(text) ~= 'string' or #text > 1200 or not text:find('[\xC7\xCC\xC9\xCA\xCB\xE1\xE2\xEA\xEF\xF0]') or not utf8.len(text) then return nil end
+  local new = text
+  if #text < 300 and text:find('\xF0\x9F\x85[\xB0-\xBF]') or #text < 300 and text:find('\xF0\x9F\x86[\x80-\x89]') then new = squares(new) end
+  new = new:gsub('[\xC7\xCC\xC9\xCA\xCB\xE1\xE2\xEA\xEF\xF0][\x80-\xBF]+', one)
+  return new ~= text and new or nil
 end
 
 function M.start()
