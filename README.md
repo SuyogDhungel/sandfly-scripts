@@ -22,6 +22,9 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 | [WhatsApp gestures](suyog-whatsapp.lua) | Swipes for voice messages and calls in WhatsApp and WhatsApp Business. |
 | [Messenger gestures](suyog-messenger.lua) | Swipes for voice messages, calls, microphone and speaker in Messenger. |
 | [Telegram gestures](suyog-telegram.lua) | Swipes for voice messages, reply, forward, edit and more in Telegram, Telegraph, Nekogram, OctoGram and other apps made from Telegram. |
+| [Viber gestures](suyog-viber.lua) | Swipes for voice messages in Viber, whose button can't be focused. |
+| [Instagram gestures](suyog-instagram.lua) | Swipes for voice messages in Instagram chats. |
+| [Braille keyboard helper](suyog-braille-helper.lua) | For Advanced Braille Keyboard: typing in SandFly's own dialogs, and in fields that don't take its text, such as the amount in banking apps. |
 
 The scripts work as soon as they are installed. Only the Gemini text reader needs a key, which it asks for the first time.
 
@@ -31,7 +34,7 @@ The scripts work as soon as they are installed. Only the Gemini text reader need
 
 To save battery, the call scripts do nothing until Android tells them that a call starts, and no script runs while the screen is off. Fast volume speech asks Android for the volume about 6 times a second, and more often for 5 seconds after a change.
 
-These scripts ask for the Java permission, except the fancy text reader and the three chat scripts. SandFly has no other way for a script to see that a call is going on, to change its own volume setting, to play silence as an alarm sound or to take a picture of the screen.
+These scripts ask for the Java permission, except the fancy text reader. SandFly has no other way for a script to see that a call is going on, to change its own volume setting, to play silence as an alarm sound, to take a picture of the screen, to see that an app is recording or to reach the fields that don't take text.
 
 ## Gemini text reader
 
@@ -63,10 +66,14 @@ These scripts ask for the Java permission, except the fancy text reader and the 
 
 The gestures work only inside their apps. All use one finger unless it says otherwise. The apps must be in English, as the scripts find the buttons by name.
 
-**In all three**
+**In all of them**
 
 - **Swipe left then right**: record a voice message. The same swipe sends it.
-- **Swipe right then left**: cancel the recording in WhatsApp and Telegram; send in Messenger.
+- **Swipe right then left**: cancel the recording; in Messenger, send.
+
+The scripts ask Android whether the microphone is in use, so they know when a recording has started, and try again when it hasn't. They never listen themselves.
+
+**Viber** and **Instagram** hide their button from screen readers. The scripts work out its place from the message box, so open a chat first. They are new; please report a chat screen where the place is wrong.
 
 **WhatsApp**: with a call ringing, left then right answers and right then left declines. During a call, they turn the speaker on or off and end the call.
 
@@ -90,6 +97,15 @@ The gestures work only inside their apps. All use one finger unless it says othe
 - Four fingers: up pins or unpins, down copies the message, left changes the play speed.
 
 To change a gesture, open the script in SandFly settings under **Scripts**, then choose the command under **Commands**.
+
+## Braille keyboard helper
+
+For [Advanced Braille Keyboard](https://play.google.com/store/apps/details?id=abk.keyboard) and other Braille keyboards that cover the screen.
+
+- **Dialogs of SandFly**: small dialogs with a text box, such as a question of a script, lie on top of the keyboard. While you type, the script moves the dialog out of the way, and brings it back when you close the keyboard. This works by itself.
+- **Type into this field**: for fields that don't take the text. Focus the field, then choose **Type into this field** in the SandFly menu or in **Actions**, or give the command a gesture. Type in the box and close the keyboard. The text goes into the field, and SandFly says what the field has. On a number pad without a text field, the script presses the numbers.
+- Always check an amount before you pay. The script never presses a button that sends or pays, and keeps nothing you type. SandFly can't check a password, so it only says that it was typed.
+- A field you used it for opens the box by itself next time. A switch in the box turns that off.
 
 ## Add a script
 
