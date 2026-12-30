@@ -73,7 +73,7 @@ The gestures work only inside their apps. All use one finger unless it says othe
 
 The scripts ask Android whether the microphone is in use, so they know when a recording has started, and try again when it hasn't. They never listen themselves.
 
-**Viber** and **Instagram** hide their button from screen readers. The scripts work out its place from the message box, so open a chat first. They are new; please report a chat screen where the place is wrong.
+**Viber** and **Instagram** hide their button from screen readers. The scripts work out its place from the message box, so open a chat first. In Instagram, the script takes a picture of the screen, on the phone only, to find the microphone, and keeps its place once it worked. They are new; please report a chat screen where the place is wrong.
 
 **WhatsApp**: with a call ringing, left then right answers and right then left declines. During a call, they turn the speaker on or off and end the call.
 
