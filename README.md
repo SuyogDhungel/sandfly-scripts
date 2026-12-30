@@ -15,9 +15,17 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 | Script | What it does |
 | --- | --- |
 | [Fancy text reader](suyog-fancy-text.lua) | Reads fancy letters, such as 𝐇𝐞𝐥𝐥𝐨 or ⓗⓔⓛⓛⓞ, as plain letters. Nepali, Hindi and emoji stay as they are. |
+| [Fast volume speech](suyog-volume.lua) | Speaks the media, SandFly and ring volume at every step, at once. |
+| [Call media volume](suyog-call-volume.lua) | During a call, keep one or two fingers on the screen and press a volume key to change the media volume. |
 | [Call audio fix](suyog-call-audio.lua) | Keeps SandFly on the loudspeaker while a WhatsApp or Messenger call rings with the phone on vibrate. It answers nothing and changes no volume. |
 
-The call audio fix asks for the Java permission, because SandFly has no other way for a script to play silence as an alarm sound.
+The scripts work as soon as they are installed. There is nothing to set up.
+
+**Fast volume speech** turns off SandFly's own volume speech, which waits for the last press. Before you remove or turn off the script, run its command **Give volume speech back to SandFly**. Otherwise, set **Volume keys** > **Volume change feedback** back to **Speech** yourself.
+
+**Call media volume** holds SandFly's own volume one step below its loudest during a call, so that every press can be noticed, and puts it back after the call. Holding two fingers still for 5 seconds starts turning SandFly off, so lift them between presses, or use one finger.
+
+These scripts ask for the Java permission, except the fancy text reader. SandFly has no other way for a script to see that a call is going on, to change its own volume setting or to play silence as an alarm sound.
 
 ## Add a script
 
