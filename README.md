@@ -14,6 +14,7 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 
 | Script | What it does |
 | --- | --- |
+| [Shortcut swipes](suyog-shortcut-swipes.lua) | Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or buttons you name yourself, as the shortcut gestures of Jieshuo do. |
 | [Fancy text reader](suyog-fancy-text.lua) | Reads fancy letters, such as 𝐇𝐞𝐥𝐥𝐨 or ⓗⓔⓛⓛⓞ, as plain letters. Nepali, Hindi and emoji stay as they are. |
 | [Fast volume speech](suyog-volume.lua) | Speaks the media, SandFly and ring volume at every step, at once. |
 | [Call media volume](suyog-call-volume.lua) | During a call, keep one or two fingers on the screen and press a volume key to change the media volume. |
@@ -35,6 +36,38 @@ The scripts work as soon as they are installed. Only the Gemini text reader need
 To save battery, the call scripts do nothing until Android tells them that a call starts, and no script runs while the screen is off. Fast volume speech asks Android for the volume about 6 times a second, and more often for 5 seconds after a change.
 
 These scripts ask for the Java permission, except the fancy text reader. SandFly has no other way for a script to see that a call is going on, to change its own volume setting, to play silence as an alarm sound, to take a picture of the screen, to see that an app is recording or to reach the fields that don't take text.
+
+## Shortcut swipes
+
+**First use**
+
+1. Install the script, then go to the home screen. It shows how to use it once.
+2. Choose **Yes** when it asks about the reading control **Default**. The swipes work while Default is selected. In a call, they work with every reading control.
+
+**What the swipes do**
+
+| Where | Swipe up | Swipe down |
+| --- | --- | --- |
+| Call | End or decline | Answer, or change the speaker |
+| Text field | Cursor back | Cursor forward |
+| Slider | More | Less |
+| List | Item above | Item below |
+| Dialog | Cancel | OK |
+| Screen with a button of your list | Previous, Rewind and more | Next, Fast forward and more |
+| Home screen | Page before | Page after |
+| Web page | Heading before | Heading after |
+| Anywhere else | Item above | Item below |
+
+**Your own buttons**
+
+1. Move to the button you want to add.
+2. Open the SandFly menu and choose **Shortcut buttons**, then **Swipe up** or **Swipe down**.
+3. Choose **Add the focused button**, or **Add a button name** to type it.
+4. To remove a name, double-tap it in the list.
+
+The first name in the list that is on the screen is pressed. A star stands for more text, as in `Skip*`. If you add nothing, the default names are used. They include Back and Navigate up for swipe up, so outside a list it can leave a screen; remove those two if you don't want that.
+
+In banks and wallets that the script knows, it never presses OK, Accept, Continue and the like. **How to use shortcut swipes** in the SandFly menu shows the help again.
 
 ## Gemini text reader
 
