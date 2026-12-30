@@ -19,6 +19,9 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 | [Call media volume](suyog-call-volume.lua) | During a call, keep one or two fingers on the screen and press a volume key to change the media volume. |
 | [Call audio fix](suyog-call-audio.lua) | Keeps SandFly on the loudspeaker while a WhatsApp or Messenger call rings with the phone on vibrate. It answers nothing and changes no volume. |
 | [Gemini text reader](suyog-gemini-text.lua) | Reads the text in a picture or on the screen with Google Gemini and your own free key. Good with Nepali, Hindi, English and mixed text. |
+| [WhatsApp gestures](suyog-whatsapp.lua) | Swipes for voice messages and calls in WhatsApp and WhatsApp Business. |
+| [Messenger gestures](suyog-messenger.lua) | Swipes for voice messages, calls, microphone and speaker in Messenger. |
+| [Telegram gestures](suyog-telegram.lua) | Swipes for voice messages, reply, forward, edit and more in Telegram, Telegraph, Nekogram, OctoGram and other apps made from Telegram. |
 
 The scripts work as soon as they are installed. Only the Gemini text reader needs a key, which it asks for the first time.
 
@@ -28,7 +31,7 @@ The scripts work as soon as they are installed. Only the Gemini text reader need
 
 To save battery, the call scripts do nothing until Android tells them that a call starts, and no script runs while the screen is off. Fast volume speech asks Android for the volume about 6 times a second, and more often for 5 seconds after a change.
 
-These scripts ask for the Java permission, except the fancy text reader. SandFly has no other way for a script to see that a call is going on, to change its own volume setting, to play silence as an alarm sound or to take a picture of the screen.
+These scripts ask for the Java permission, except the fancy text reader and the three chat scripts. SandFly has no other way for a script to see that a call is going on, to change its own volume setting, to play silence as an alarm sound or to take a picture of the screen.
 
 ## Gemini text reader
 
@@ -55,6 +58,38 @@ These scripts ask for the Java permission, except the fancy text reader. SandFly
 **Change the key**: open SandFly's **Commands**, then **Scripts**, and give **Change Gemini key** a gesture or a place in the SandFly menu. Then run it.
 
 **Privacy**: the picture, or the screen when no picture has focus, is sent to Google each time you use it. Don't use it on private things. The key stays on your phone, in SandFly's own Gemini key setting, so SandFly's Gemini features can use it too. If SandFly already has a Gemini key, the script uses that one.
+
+## Chat gestures
+
+The gestures work only inside their apps. All use one finger unless it says otherwise. The apps must be in English, as the scripts find the buttons by name.
+
+**In all three**
+
+- **Swipe left then right**: record a voice message. The same swipe sends it.
+- **Swipe right then left**: cancel the recording in WhatsApp and Telegram; send in Messenger.
+
+**WhatsApp**: with a call ringing, left then right answers and right then left declines. During a call, they turn the speaker on or off and end the call.
+
+**Messenger**
+
+- Right and hold: answer. Left and hold: decline or end the call.
+- Up and hold, or down and hold: microphone on or off.
+- Up then right and hold, or up then left and hold: speaker on or off.
+- Down then left and hold: voice call. Down then right and hold: video call.
+
+**Telegram** and apps made from it
+
+- Up then right: reply. Up then left: forward. Down then right: edit.
+- Right then up: copy or share. Left then up: save. Left then down: delete; you confirm it.
+- Down then left: play or download. Right then down: actions.
+
+**Telegraph** has its own set
+
+- Two-finger double tap: video call. Double tap and hold with two fingers: voice call, or mute during a call.
+- Three fingers: up reads more, down copies, left deletes the chat and right clears the history; you confirm both.
+- Four fingers: up pins or unpins, down copies the message, left changes the play speed.
+
+To change a gesture, open the script in SandFly settings under **Scripts**, then choose the command under **Commands**.
 
 ## Add a script
 
