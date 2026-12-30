@@ -89,6 +89,7 @@ The scripts ask Android whether the microphone is in use, so they know when a re
 - Up then right: reply. Up then left: forward. Down then right: edit.
 - Right then up: copy or share. Left then up: save. Left then down: delete; you confirm it.
 - Down then left: play or download. Right then down: actions.
+- In the message box: up then right pastes, left then up clears the text, left then down opens granular editing.
 
 **Telegraph** has its own set
 

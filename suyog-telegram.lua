@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-telegram',
   name = 'Telegram gestures',
   author = 'Suyog Dhungel',
-  version = '2',
+  version = '3',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Voice messages, reply, forward, edit, save and more with swipes in Telegram, Telegraph, Nekogram, OctoGram and other apps like them.',
@@ -34,24 +34,25 @@ local manifest = {
 
 -- Which gestures each app has.
 local MAPS = {
-  ['org.telegram.messenger'] = { ['swipeLeftThenUp'] = 'DO:tm-save', ['swipeLeftThenDown'] = 'DO:tm-delete', ['swipeRightThenDown'] = 'SHOW_CUSTOM_ACTIONS', ['swipeRightThenLeft'] = 'RUN:voice-message.cancel', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['swipeDownThenLeft'] = 'DO:tm-play', ['swipeRightThenUp'] = 'DO:tm-copy', ['swipeDownThenRight'] = 'DO:tm-edit', ['swipeUpThenLeft'] = 'DO:tm-forward', ['swipeUpThenRight'] = 'SWIPE_LEFT_ON_ITEM' },
+  ['org.telegram.messenger'] = { ['swipeLeftThenUp'] = 'DO:tm-save', ['swipeLeftThenDown'] = 'DO:tm-delete', ['swipeRightThenDown'] = 'SHOW_CUSTOM_ACTIONS', ['swipeRightThenLeft'] = 'RUN:voice-message.cancel', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['swipeDownThenLeft'] = 'DO:tm-play', ['swipeRightThenUp'] = 'DO:tm-copy', ['swipeDownThenRight'] = 'DO:tm-edit', ['swipeUpThenLeft'] = 'DO:tm-forward', ['swipeUpThenRight'] = 'DO:tm-reply' },
   ['ir.ilmili.telegraph'] = { ['swipeRightThenLeft'] = 'RUN:voice-message.cancel', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['twoFingerDoubleTap'] = 'DO:tg-video', ['threeFingerSwipeUp'] = 'DO:tg-more', ['threeFingerSwipeDown'] = 'COPY', ['threeFingerSwipeLeft'] = 'DO:tg-delchat', ['threeFingerSwipeRight'] = 'DO:tg-clear', ['fourFingerSwipeUp'] = 'DO:tg-pin', ['fourFingerSwipeDown'] = 'DO:tg-copy', ['fourFingerSwipeLeft'] = 'DO:tg-speed', ['twoFingerDoubleTapAndHold'] = 'DO:tg-call' },
 }
 local SAME = { ['org.telegram.messenger'] = 'org.telegram.messenger', ['org.telegram.messenger.web'] = 'org.telegram.messenger', ['org.telegram.messenger.beta'] = 'org.telegram.messenger', ['org.telegram.plus'] = 'org.telegram.messenger', ['ir.ilmili.telegraph'] = 'ir.ilmili.telegraph', ['tw.nekomimi.nekogram'] = 'org.telegram.messenger', ['tw.nekomimi.nekogram.beta'] = 'org.telegram.messenger', ['nekox.messenger'] = 'org.telegram.messenger', ['xyz.nextalone.nagram'] = 'org.telegram.messenger', ['it.octogram.android'] = 'org.telegram.messenger', ['com.exteragram.messenger'] = 'org.telegram.messenger', ['com.radolyn.ayugram'] = 'org.telegram.messenger', ['uz.unnarsx.cherrygram'] = 'org.telegram.messenger', ['it.owlgram.android'] = 'org.telegram.messenger', ['org.forkgram.messenger'] = 'org.telegram.messenger', ['it.belloworld.mercurygram'] = 'org.telegram.messenger', ['cc.sukazyo.nukogram'] = 'org.telegram.messenger', ['org.vidogram.messenger'] = 'org.telegram.messenger' }
 -- The steps of each action: what to look for on the screen and what to press.
 local ACTIONS = {
-  ['tm-save'] = { ['steps'] = { { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' } } },
-  ['tm-delete'] = { ['steps'] = { { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Delete$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Delete$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Delete$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' } } },
-  ['tm-play'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Play|Pause|Download)', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Play|Pause|Download)', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Button not found' }, { ['type'] = 'end_if' } } },
-  ['tm-copy'] = { ['steps'] = { { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' } } },
-  ['tm-edit'] = { ['steps'] = { { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Edit$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Edit$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Edit$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' } } },
-  ['tm-forward'] = { ['steps'] = { { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Forward$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Forward$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Forward$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' } } },
+  ['tm-save'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'editing' } } }, { ['type'] = 'command', ['command'] = 'CLEAR_TEXT' }, { ['type'] = 'else' }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-delete'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'editing' } } }, { ['type'] = 'command', ['command'] = 'GRANULAR_EDITING' }, { ['type'] = 'else' }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Delete$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Delete$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Delete$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Delete$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-play'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Play|Pause|Download' } } }, { ['type'] = 'perform', ['label'] = 'Play|Pause|Download' }, { ['type'] = 'else' }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Play|Pause|Download)', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Play|Pause|Download)', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Button not found' }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-copy'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-edit'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Edit$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Edit$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Edit$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Edit$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-forward'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Forward$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Forward$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Forward$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Forward$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-reply'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'editing' } } }, { ['type'] = 'command', ['command'] = 'PASTE' }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'SWIPE_LEFT_ON_ITEM' }, { ['type'] = 'end_if' } } },
   ['tg-video'] = { ['steps'] = { { ['type'] = 'tap', ['label'] = '^More options$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Video call', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 } } },
   ['tg-more'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Read more', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Read more', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Button not found' }, { ['type'] = 'end_if' } } },
   ['tg-delchat'] = { ['steps'] = { { ['type'] = 'tap', ['label'] = '^More options$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Delete chat', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 } } },
   ['tg-clear'] = { ['steps'] = { { ['type'] = 'tap', ['label'] = '^More options$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Clear history', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 } } },
-  ['tg-pin'] = { ['steps'] = { { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' } } },
-  ['tg-copy'] = { ['steps'] = { { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Copy$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Copy$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Copy$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' } } },
+  ['tg-pin'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tg-copy'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Copy$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Copy$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Copy$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Copy$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
   ['tg-speed'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = 'speed|^2x', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = 'speed|^2x', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Button not found' }, { ['type'] = 'end_if' } } },
   ['tg-call'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Mute|Unmute)$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Mute|Unmute)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^More options$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Call', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' } } },
 }
@@ -84,7 +85,9 @@ local function hold(s)
   local pts = {}
   for i = 1, jitter do pts[i] = { x = x + (i % 2 == 0 and 8 or -8), y = y } end
   pts[#pts + 1] = { x = math.max(0, x + dx), y = math.max(0, y + dy) }
-  return sf.touch.gesture({ { points = pts, duration = math.min(10000, ms + slideMs) } })
+  local function touch() return sf.touch.gesture({ { points = pts, duration = math.min(10000, ms + slideMs) } }) end
+  if shell.wholeScreen then return shell.wholeScreen(touch) end
+  return touch()
 end
 
 -- Whether a voice message is being recorded: its button has gone, or there is one to send or stop.
@@ -120,6 +123,26 @@ end
 
 local function nameOf(s) return table.concat({ s.label or '', tostring(s.regex), s.field or '', s.kind or '' }, '|') end
 
+-- An action that the focused item, or one around it, offers to screen readers: { item, id }.
+-- "names" are beginnings, with | between them.
+local function offered(names)
+  local item = sf.screen.focused()
+  for _ = 1, 4 do
+    if not item then return nil end
+    for _, a in ipairs(item.actions or {}) do
+      for name in names:gmatch('[^|]+') do
+        if a.label and a.label:lower():sub(1, #name) == name:lower() then return { item = item, id = a.id } end
+      end
+    end
+    item = item:parent()
+  end
+end
+
+local function editing()
+  local item = sf.screen.focused()
+  return item ~= nil and item.editable == true
+end
+
 -- "seen" keeps the item that a test found, so that the tap after it needn't search again.
 local function met(tests, seen)
   seen.name = nil
@@ -127,6 +150,7 @@ local function met(tests, seen)
     local item = t.test == 'item' and sf.screen.find(query(t)) or nil
     local yes = item ~= nil
     if yes then seen.name, seen.item = nameOf(t), item end
+    if t.test == 'action' then yes = offered(t.label) ~= nil elseif t.test == 'editing' then yes = editing() end
     if t['not'] then yes = not yes end
     if not yes then return false end
   end
@@ -174,6 +198,9 @@ local function runAction(id)
         left = left - 100
         if left > 0 and after and after.type == 'if' and met(after.condition, seen) then break end
       end
+    elseif s.type == 'perform' then
+      local a = offered(s.label)
+      if not a or not a.item:perform(a.id) then sf.playSound('end') return end
     elseif s.type == 'speak_text' then sf.speak(s.text)
     elseif s.type == 'tap' then
       local item = seen.name == nameOf(s) and seen.item or sf.screen.waitFor(query(s), s.timeout or 3000, 100)
@@ -216,6 +243,31 @@ local function microphone()
   end)
   if ok then return on end
 end
+
+-- While a script touches the screen, SandFly lets touches through to the app, but only as far down
+-- as its own idea of the screen's height, which can leave out the lowest part. A button there, as
+-- in chats without a keyboard, was explored instead of pressed. This opens the whole screen.
+local function wholeScreen(touch)
+  local answer, pipeline, Part, Lock
+  local ready = pcall(function()
+    local s = java.import('io.github.aaron_gh.sandfly.screenreader.SandFlyService'):getInstance()
+    local field = s:getClass():getDeclaredField('pipeline')
+    field:setAccessible(true)
+    pipeline = field:get(s)
+    Part = java.import('io.github.aaron_gh.sandfly.screenreader.Feedback')
+    Lock = java.import('io.github.aaron_gh.sandfly.screenreader.Feedback$PassThroughMode$Action').LOCK_PASS_THROUGH
+    local b = s:getSystemService('window'):getMaximumWindowMetrics():getBounds()
+    local region = java.new(java.import('android.graphics.Region'), 0, 0, b.right, b.bottom)
+    pipeline:getFeedbackReturner():returnFeedback(nil, Part:passThroughMode(Lock, region))
+  end)
+  local ok, why = pcall(function() answer = touch() end)
+  if ready then
+    pcall(function() pipeline:getFeedbackReturner():returnFeedback(nil, Part:passThroughMode(Lock, java.new(java.import('android.graphics.Region')))) end)
+  end
+  if not ok then error(why, 0) end
+  return answer
+end
+if shell then shell.wholeScreen = wholeScreen end
 
 local TELEGRAM = {}
 for name in ([[org.telegram.messenger org.telegram.messenger.web org.telegram.messenger.beta org.telegram.plus
@@ -275,30 +327,73 @@ local function slideFrom(x, y, hold, far)
     points[#points + 1] = { x = x + (i % 2 == 0 and swing / 2 or -swing / 2), y = y - far }
   end
   if shell then shell.holding = uptime() + hold + 3000 end    -- the other tools keep away from touches
-  return sf.touch.gesture({ { points = points, duration = hold + slide + stay } })
+  return wholeScreen(function() return sf.touch.gesture({ { points = points, duration = hold + slide + stay } }) end)
 end
 local function slideUp(item, hold, far)
   local b = item.bounds
   return slideFrom((b.left + b.right) // 2, (b.top + b.bottom) // 2, hold, far)
 end
 
+local function press(item) return wholeScreen(function() return item:tap() end) end
+
+-- Waits until the microphone is on or off. nil when Android doesn't tell.
+local function becomes(want)
+  local same = 0
+  for _ = 1, 8 do
+    sf.sleep(120)
+    local on = microphone()
+    if on == nil then return nil end
+    same = on == want and same + 1 or 0
+    if same >= 2 then return true end
+  end
+  return false
+end
+
 local SEND, CANCEL = named('Send', true), named('Cancel', true)
 
 local WHATSAPP = {
   record = { id('accept_incoming_call_view'), id('voice_note_btn'), id('speaker_btn'), id('fab') },
-  cancel = { id('decline_incoming_call_view'), id('end_call_btn'), id('voice_note_cancel_btn'), id('voice_note_draft_discard_btn') },
+  cancel = { id('decline_incoming_call_view'), id('end_call_btn'), id('call_notification'), id('voice_note_cancel_btn'), id('voice_note_draft_discard_btn'), id('unread_divider_tv') },
 }
+
+-- A click, as a double tap makes, and proof that it did something. If not, a touch, and then the
+-- double tap itself.
+local function clickUntil(item, want)
+  local ways = {
+    function() return sf.screen.click(item) end,
+    function() return press(item:refresh() or item) end,
+    function() item:focus() sf.sleep(150) return sf.commands.run('PERFORM_CLICK_ACTION') end,
+  }
+  for _, way in ipairs(ways) do
+    pcall(way)
+    if becomes(want) ~= false then return true end
+  end
+  return false
+end
 
 local function whatsapp(mode)
   local rank, item
   if mode == 'record' then
-    rank, item = look({ SEND, named('Voice message') })
-    if rank == 1 then return sf.screen.click(item) end
+    local on = microphone()
+    -- Only by description: a message can have the text "Send", or be a "Voice message".
+    rank, item = look({ SEND, named('Voice message', true), named('Voice message, button'), named('Record voice message') }, 'contentDescription')
+    if rank == 1 then
+      if on then return clickUntil(item, false) or true end
+      return sf.screen.click(item)
+    end
+    local r, i = look(WHATSAPP.record, 'id')
+    if r == 2 or not r and item then
+      i = i or item
+      pcall(function() sf.speech.stop() end)
+      if clickUntil(i, true) then return true end
+      slideUp(i, 600, 250)
+      if becomes(true) == false then sf.speak('Recording did not start') end
+      return true
+    end
   end
   local r, i = look(WHATSAPP[mode], 'id')
   if r == 1 then return slideUp(i, 150, 250) end
   if r then return sf.screen.click(i) end
-  if item then return sf.screen.click(item) end
   if mode == 'cancel' and look({ SEND }) then     -- newer versions name their button only in words
     local _, bin = look({ named('Cancel'), named('Delete'), named('Discard') })
     if bin then return sf.screen.click(bin) end
@@ -308,7 +403,7 @@ end
 
 local function messenger(mode)
   if mode ~= 'record' then return false end
-  local rank, item = look({ SEND, named('Record voice message'), named('Open audio recorder') })
+  local rank, item = look({ SEND, named('Record voice message'), named('Open audio recorder') }, 'contentDescription')
   if not rank then return false end
   if rank > 1 then
     -- It records at once, so what is being said would be in the message.
@@ -354,14 +449,24 @@ local function telegram(mode)
   end
   if mode == 'cancel' then
     local cancel = on ~= false and drawn('Send') and drawn('Cancel')
-    if cancel then return cancel:tap() end
+    if cancel then return press(cancel) end
     local rank, item = look({ named('Cancel voice recording'), named('Stop', true), named('Unread Messages') })
     return rank and sf.screen.click(item) or false
   end
-  if on ~= false and drawn('Send') then return drawn('Send'):tap() end
+  local sending = on ~= false and drawn('Send')
+  if sending then
+    press(sending)
+    if becomes(false) ~= false then return true end
+  end
   if on then                                      -- it records, and Send is where its button was
     local _, button = look({ named('Record voice message') })
-    if button then return button:tap() end
+    if button then return press(button) end
+    if sending then sf.speak('It was not sent') return true end
+  end
+  -- On the list of chats: Saved Messages, as in Jieshuo.
+  if look({ named('Open navigation menu') }) and look({ named('New Message', true) }) then
+    local _, saved = look({ named('Saved Messages', true) })
+    return saved and sf.screen.click(saved) or false
   end
   local rank, item = look({ SEND, named('Go to message'), named('Record voice message'), named('Record video message') })
   if rank == 1 and not item.contentDescription then  -- left over from the last recording
@@ -371,7 +476,7 @@ local function telegram(mode)
   if not rank then return false end
   if rank <= 2 then return sf.screen.click(item) end
   if rank == 4 then                               -- set to video: a short touch changes it to voice
-    item:tap()
+    press(item)
     sf.sleep(500)
     rank, item = look({ named('Record voice message') })
     if not rank then sf.speak('Voice messages are off in this chat') return true end
@@ -448,7 +553,7 @@ local function hidden(app, mode)
   if on or typed then                             -- Send is where the microphone was
     if not app.across then sf.speak('Send button not found') return true end
     local x, y = place(app)
-    if x then return sf.touch.tap(x, y) end
+    if x then return wholeScreen(function() return sf.touch.tap(x, y) end) end
     sf.speak('Send button not found')
     return true
   end
