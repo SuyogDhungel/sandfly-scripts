@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-messenger',
   name = 'Messenger gestures',
   author = 'Suyog Dhungel',
-  version = '4',
+  version = '6',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Voice messages, calls, microphone and speaker in Messenger with swipes.',
@@ -187,7 +187,10 @@ local function runAction(id)
     elseif s.type == 'tap' then
       local item = seen.name == nameOf(s) and seen.item or sf.screen.waitFor(query(s), s.timeout or 3000, 100)
       seen.name = nil
-      if not item or not sf.screen.click(item) then sf.playSound('end') return end
+      if not item then sf.playSound('end') sf.speak('Button not found') return end
+      local name = item.contentDescription or item.text       -- say what was pressed
+      if not sf.screen.click(item) then sf.playSound('end') return end
+      if name and name ~= '' and utf8.len(name) and utf8.len(name) <= 80 then sf.speak(name) end
     elseif s.type == 'touch_hold' then
       local start = s.record and record or hold
       if not start(s) then sf.playSound('end') return end
@@ -198,8 +201,10 @@ end
 
 local voice = (function()
 -- One gesture records a voice message and the same one sends it; another cancels it.
--- WhatsApp and Messenger start when their button is clicked, as by a double tap.
--- Telegram's button isn't marked as clickable and must be held and slid up, and while it records,
+-- As his Jieshuo gesture does ("Record voice message", then "swipe up"), it moves to the button and
+-- has SandFly itself hold it and swipe up, so that the recording locks. Messenger's button is
+-- clicked. It says what it pressed, before a recording and after it, never into it.
+-- While Telegram records,
 -- its Send and Cancel say yes to a click but do nothing, so they are touched. All apps made from
 -- Telegram's code, such as Telegraph, Nekogram and OctoGram, have the same buttons.
 -- Viber and Instagram hide their button from screen readers, so its place is worked out from the
@@ -241,14 +246,12 @@ end
 local others = 0
 local function microphone()
   local n = microphones()
+  if n and n < others then others = n end          -- one that ran before has ended meanwhile
   if n then return n > others end
   return nil
 end
 
--- While a script touches the screen, SandFly lets touches through to the app, but only as far down
--- as its own idea of the screen's height, which can leave out the lowest part. A button there, as
--- in chats without a keyboard, was explored instead of pressed. This opens the whole screen.
-local function wholeScreen(touch)
+local function fingerUp()
   -- First the finger of the swipe itself has to be gone: opened too early, SandFly never hears it
   -- lift, and then holds back every later touch of a script. If it is still waiting, tell it.
   pcall(function()
@@ -262,6 +265,27 @@ local function wholeScreen(touch)
     field:setAccessible(true)
     field:setBoolean(nil, false)
   end)
+end
+
+-- A touch that was cut off can leave the screen open to the app, and then SandFly refuses its own
+-- "Hold then swipe up on item". This closes it.
+local function closeScreen()
+  pcall(function()
+    local Part = java.import('io.github.aaron_gh.sandfly.screenreader.Feedback')
+    local Lock = java.import('io.github.aaron_gh.sandfly.screenreader.Feedback$PassThroughMode$Action').LOCK_PASS_THROUGH
+    if java.import('io.github.aaron_gh.sandfly.screenreader.macros.PassThroughTouch'):isRunning() then return end
+    local s = service()
+    local field = s:getClass():getDeclaredField('pipeline')
+    field:setAccessible(true)
+    field:get(s):getFeedbackReturner():returnFeedback(nil, Part:passThroughMode(Lock, java.new(java.import('android.graphics.Region'))))
+  end)
+end
+
+-- While a script touches the screen, SandFly lets touches through to the app, but only as far down
+-- as its own idea of the screen's height, which can leave out the lowest part. A button there, as
+-- in chats without a keyboard, was explored instead of pressed. This opens the whole screen.
+local function wholeScreen(touch)
+  fingerUp()
   local answer, pipeline, Part, Lock
   local ready = pcall(function()
     local s = service()
@@ -354,12 +378,44 @@ local function slideFrom(x, y, hold, far)
   if shell then shell.holding = uptime() + hold + 3000 end    -- the other tools keep away from touches
   return wholeScreen(function() return sf.touch.gesture({ { points = points, duration = hold + slide + stay } }) end)
 end
-local function slideUp(item, hold, far)
-  local b = item.bounds
-  return slideFrom((b.left + b.right) // 2, (b.top + b.bottom) // 2, hold, far)
+-- SandFly's own touch in the middle of an item, over the whole screen.
+local function press(item)
+  local sent
+  local ok = pcall(function()
+    local b = item.bounds
+    local rect = java.new(java.import('android.graphics.Rect'), b.left, b.top, b.right, b.bottom)
+    local Touch, s = java.import('io.github.aaron_gh.sandfly.screenreader.macros.PassThroughTouch'), service()
+    s:getMainExecutor():execute(java.proxy('java.lang.Runnable', { run = function() sent = Touch:tap(s, rect) end }))
+    for _ = 1, 10 do
+      if sent ~= nil then break end
+      sf.sleep(50)
+    end
+  end)
+  if ok and sent then sf.sleep(500) return true end
+  return wholeScreen(function() return item:tap() end)
 end
 
-local function press(item) return wholeScreen(function() return item:tap() end) end
+-- When a recording was last sent or cancelled here.
+local stopped = -1e9
+local function say(text)
+  if text == 'Sent' or text == 'Cancelled' then stopped = uptime() end
+  sf.speak(text, { interrupt = true })
+end
+
+-- Moves the focus to an item and makes sure it is there: SandFly's command acts on the focus, and
+-- just after a recording the focus can still be moving somewhere else.
+local function focusOn(item)
+  for _ = 1, 4 do
+    item:focus()
+    sf.sleep(150)
+    local f = sf.screen.focused()
+    local a, b = f and f.bounds, item.bounds
+    if not a or not b or a.left == b.left and a.top == b.top and a.right == b.right and a.bottom == b.bottom then return true end
+    sf.sleep(100)
+  end
+  note('focus did not arrive')
+  return false
+end
 
 -- Waits until the microphone is on or off. nil when Android doesn't tell.
 local function becomes(want)
@@ -377,72 +433,127 @@ end
 local SEND, CANCEL = named('Send', true), named('Cancel', true)
 
 local WHATSAPP = {
-  record = { id('accept_incoming_call_view'), id('voice_note_btn'), id('speaker_btn'), id('fab') },
+  record = { id('fab'), id('speaker_btn') },
   cancel = { id('decline_incoming_call_view'), id('end_call_btn'), id('call_notification'), id('voice_note_cancel_btn'), id('voice_note_draft_discard_btn'), id('unread_divider_tv') },
 }
 
--- A click, as a double tap makes, and proof that it did something. If not, a touch, and then the
--- double tap itself.
-local function clickUntil(item, want)
-  local ways = {
-    function() return sf.screen.click(item) end,
-    function() return press(item:refresh() or item) end,
-    function() item:focus() sf.sleep(150) return sf.commands.run('PERFORM_CLICK_ACTION') end,
-  }
-  for _, way in ipairs(ways) do
-    pcall(way)
-    if becomes(want) ~= false then return true end
+-- Jieshuo's { "the button", "swipe up" }: focus on the button, then SandFly's command Hold then
+-- swipe up on item. "find" gives the button, "seen" tells about recording when Android doesn't.
+local function holdAndSwipeUp(find, seen, name)
+  sf.speak(name, { interrupt = true, wait = true })
+  local before = sf.screen.focused()
+  local good
+  fingerUp()
+  for try = 1, 3 do
+    if try > 1 then closeScreen() sf.sleep(300) end
+    local item
+    for _ = 1, 6 do                                 -- it comes back a moment after the last recording
+      item = find()
+      if item then break end
+      sf.sleep(200)
+    end
+    if not item then sf.speak('Recording did not start') break end
+    local mute = sf.feedback.mute({ speech = true, sounds = true }, 4000)
+    if focusOn(item) then sf.commands.run('HOLD_SWIPE_UP_ON_ITEM') end
+    local was, steady = false, 0
+    -- The touch takes about 1.6 seconds. Recording after that is recording that has locked.
+    for i = 1, 24 do
+      sf.sleep(120)
+      local on = microphone()
+      if on == nil then on = seen() end
+      was = was or on
+      steady = on and steady + 1 or 0
+      if i >= 15 and steady >= 3 then good = true break end
+      if i >= 18 and was and not on then break end
+    end
+    pcall(function() mute.release() end)
+    note(name .. ', try ' .. try .. ', recorded ' .. tostring(was) .. ', locked ' .. tostring(good))
+    if good then break end
+    if was then sf.speak('It recorded but did not lock. A short message may have been sent') break end
+    if try == 3 then sf.speak('Recording did not start') end
   end
-  return false
+  -- Back to where he was, without a word.
+  if before then
+    pcall(function()
+      local back = before:refresh()
+      if not back then return end
+      local mute = sf.feedback.mute({ speech = true, sounds = true }, 1000)
+      back:focus()
+      sf.sleep(100)
+      mute.release()
+    end)
+  end
+  return true
 end
 
+-- Clicks, and touches it if the app didn't notice. "done" is said once it has worked.
+local function clickUntil(item, want, done)
+  for _, way in ipairs({ function() return sf.screen.click(item) end, function() return press(item:refresh() or item) end }) do
+    pcall(way)
+    if becomes(want) ~= false then say(done) return true end
+  end
+  sf.speak(done .. ': did not work')
+  return true
+end
+
+-- In the order of his Jieshuo gestures.
 local function whatsapp(mode)
-  local rank, item
   if mode == 'record' then
-    local on = microphone()
-    -- Only by description: a message can have the text "Send", or be a "Voice message".
-    rank, item = look({ SEND, named('Voice message', true), named('Voice message, button'), named('Record voice message') }, 'contentDescription')
-    if rank == 1 then
-      if on then return clickUntil(item, false) or true end
-      return sf.screen.click(item)
+    local function button()
+      local n, item = look({ id('accept_incoming_call_view'), id('voice_note_btn') }, 'id')
+      return item, n
     end
-    local r, i = look(WHATSAPP.record, 'id')
-    if r == 2 or not r and item then
-      i = i or item
-      pcall(function() sf.speech.stop() end)
-      if clickUntil(i, true) then return true end
-      slideUp(i, 600, 250)
-      if becomes(true) == false then sf.speak('Recording did not start') end
+    local on = microphone()
+    local item, n = button()
+    if item and n == 1 then
+      focusOn(item)
+      sf.commands.run('HOLD_SWIPE_UP_ON_ITEM')
+      return true
+    end
+    local _, send = look({ SEND }, 'contentDescription')
+    if on and send then return clickUntil(send, false, 'Sent') end
+    if item then return holdAndSwipeUp(button, function() return look({ SEND }, 'contentDescription') ~= nil end, 'Record') end
+    if send then
+      sf.screen.click(send)
+      say('Sent')
       return true
     end
   end
   local r, i = look(WHATSAPP[mode], 'id')
-  if r == 1 then return slideUp(i, 150, 250) end
-  if r then return sf.screen.click(i) end
-  if mode == 'cancel' and look({ SEND }) then     -- newer versions name their button only in words
-    local _, bin = look({ named('Cancel'), named('Delete'), named('Discard') })
-    if bin then return sf.screen.click(bin) end
+  if mode == 'cancel' and r == 1 then
+    focusOn(i)
+    sf.commands.run('HOLD_SWIPE_UP_ON_ITEM')
+    return true
   end
-  return false
+  if not i and mode == 'cancel' and look({ SEND }, 'contentDescription') then     -- newer versions name it only in words
+    r, i = look({ named('Cancel'), named('Delete'), named('Discard') }, 'contentDescription')
+  end
+  if not i then return false end
+  local name = i.contentDescription or i.text or tostring(i.id):match('([^/]+)$'):gsub('_', ' ')
+  sf.screen.click(i)
+  say(mode == 'cancel' and microphone() ~= nil and name:lower():find('cancel') and 'Cancelled' or name)
+  return true
 end
 
 local function messenger(mode)
   if mode ~= 'record' then return false end
   local rank, item = look({ SEND, named('Record voice message'), named('Open audio recorder') }, 'contentDescription')
   if not rank then return false end
-  if rank > 1 then
-    -- It records at once, so what is being said would be in the message.
-    pcall(function() sf.speech.stop() end)
-    sf.sleep(500)
-    item = item:refresh() or item
+  if rank == 1 then
+    sf.screen.click(item)
+    say('Sent')
+    return true
   end
-  return sf.screen.click(item)
+  -- It records at once, so what is being said would be in the message.
+  sf.speak('Record', { interrupt = true, wait = true })
+  sf.sleep(200)
+  return sf.screen.click(item:refresh() or item)
 end
 
 -- Holds until the app really records, and goes on after the finger is lifted. "seen" is what to
 -- go by when Android doesn't tell. A touch that never came through is made again.
 local function holdUntilRecording(place, seen, ways)
-  pcall(function() sf.speech.stop() end)
+  sf.speak('Record', { interrupt = true, wait = true })
   for n, way in ipairs(ways) do
     local x, y = place(n)
     if not x then return nil end                  -- something else has opened, such as a question
@@ -486,20 +597,47 @@ local function telegram(mode)
   end
   if mode == 'cancel' then
     local cancel = on ~= false and drawn('Send') and drawn('Cancel')
-    if cancel then return press(cancel) end
+    if cancel then
+      press(cancel)
+      local gone = becomes(false)
+      if gone == false then
+        pcall(function() service():clearCache() end)
+        cancel = drawn('Cancel')
+        if cancel then press(cancel) end
+        gone = becomes(false)
+      end
+      say(gone ~= false and 'Cancelled' or 'It was not cancelled')
+      return true
+    end
     local rank, item = look({ named('Cancel voice recording'), named('Stop', true), named('Unread Messages') })
-    return rank and sf.screen.click(item) or false
+    if not rank then return false end
+    local name = item.contentDescription or item.text
+    sf.screen.click(item)
+    say(name)
+    return true
   end
   local sending = on ~= false and drawn('Send')
   if sending then
     press(sending)
-    if becomes(false) ~= false then return true end
+    if becomes(false) ~= false then say('Sent') return true end
+  end
+  -- Android can tell of a recording a moment after it has ended. A touch on the button then would
+  -- change it from voice to video.
+  for _ = 1, 8 do
+    if not on or sending then break end
+    sf.sleep(150)
+    on = microphone()
+    if on and drawn('Send') then
+      press(drawn('Send'))
+      if becomes(false) ~= false then say('Sent') return true end
+      break
+    end
   end
   if on then                                      -- it records, and Send is where its button was
     local _, button = look({ named('Record voice message') })
     if button then
       press(button)
-      if becomes(false) ~= false then return true end
+      if becomes(false) ~= false then say('Sent') return true end
     end
     if sending then sf.speak('It was not sent') return true end
     -- Nothing was sent, so something else uses the microphone.
@@ -509,7 +647,10 @@ local function telegram(mode)
   -- On the list of chats: Saved Messages, as in Jieshuo.
   if look({ named('Open navigation menu') }) and look({ named('New Message', true) }) then
     local _, saved = look({ named('Saved Messages', true) })
-    return saved and sf.screen.click(saved) or false
+    if not saved then return false end
+    sf.screen.click(saved)
+    say('Saved Messages')
+    return true
   end
   local rank, item = look({ SEND, named('Go to message'), named('Record voice message'), named('Record video message') })
   note('found ' .. tostring(rank))
@@ -518,18 +659,21 @@ local function telegram(mode)
     rank = rank and rank + 1
   end
   if not rank then return false end
-  if rank <= 2 then return sf.screen.click(item) end
+  if rank <= 2 then
+    sf.screen.click(item)
+    say(rank == 1 and 'Sent' or 'Go to message')
+    return true
+  end
   if rank == 4 then                               -- set to video: a short touch changes it to voice
     press(item)
     sf.sleep(500)
     rank, item = look({ named('Record voice message') })
     if not rank then sf.speak('Voice messages are off in this chat') return true end
   end
-  holdUntilRecording(function()
-    local again, button = look({ named('Record voice message') })
-    if again then return middle(button) end
-  end, function() return drawn('Send') and drawn('Cancel') and true or false end, { { 600, 200 }, { 800, 250 }, { 1000, 200 } })
-  return true
+  return holdAndSwipeUp(function()
+    local _, button = look({ named('Record voice message') })
+    return button
+  end, function() return drawn('Send') and drawn('Cancel') and true or false end, 'Record')
 end
 
 -- Apps whose button screen readers can't reach. "at" is where it is when nothing on the screen
@@ -651,18 +795,26 @@ local function hidden(app, mode, package)
   if mode == 'cancel' then
     if not on then return false end
     local _, item = look({ CANCEL, named('Delete'), named('Discard'), named('Trash'), named('Remove') })
-    if item then return sf.screen.click(item) end
+    if item then
+      sf.screen.click(item)
+      say('Cancelled')
+      return true
+    end
     if app.ends then
-      if not rowEnd(package, false) then sf.speak('Cancel button not found') end
+      say(rowEnd(package, false) and 'Cancelled' or 'Cancel button not found')
       return true
     end
     return false
   end
   local _, item = look({ SEND, named('Send voice'), named('Send message') })
   item = item or byId(app.send)
-  if item then return sf.screen.click(item) end
+  if item then
+    sf.screen.click(item)
+    say('Sent')
+    return true
+  end
   if on and app.ends then
-    if not rowEnd(package, true) then sf.speak('Send button not found') end
+    say(rowEnd(package, true) and 'Sent' or 'Send button not found')
     return true
   end
   local f = box()
@@ -670,7 +822,11 @@ local function hidden(app, mode, package)
   if on or typed then                             -- Send is where the microphone was
     if not app.across then sf.speak('Send button not found') return true end
     local x, y = place(app, package)
-    if x then return wholeScreen(function() return sf.touch.tap(x, y) end) end
+    if x then
+      wholeScreen(function() return sf.touch.tap(x, y) end)
+      say('Sent')
+      return true
+    end
     sf.speak('Send button not found')
     return true
   end
@@ -686,7 +842,7 @@ end
 local busy, last = false, -1e9
 -- mode: record (or send) and cancel. False, without having waited, when there is nothing to do here.
 function M.run(mode)
-  if busy and uptime() - busy < 15000 or uptime() - last < 700 then return true end   -- one swipe never records and sends
+  if busy and uptime() - busy < 15000 or uptime() - last < 300 then return true end   -- one swipe never records and sends
   local app = sf.app()
   local package = app and app.package or ''
   local kind = package:find('^com%.whatsapp') and whatsapp or package:find('^com%.facebook%.') and messenger
@@ -699,7 +855,21 @@ function M.run(mode)
   -- of the screen after they have gone. Forget it, so that this looks at the real screen.
   pcall(function() service():clearCache() end)
   note(mode .. ', microphones ' .. tostring(microphones()))
+  -- Just after sending or cancelling, the app needs a moment until its button and the microphone
+  -- are free again. A gesture made then waits for them, so that it is never lost.
+  local soon = mode == 'record' and uptime() - stopped < 4000
+  for _ = 1, 10 do
+    if not soon or (microphones() or 0) == 0 then break end
+    sf.sleep(150)
+  end
   local ok, done = pcall(kind, mode)
+  for _ = 1, 6 do
+    if not soon or not ok or done ~= false then break end
+    sf.sleep(200)
+    pcall(function() service():clearCache() end)
+    ok, done = pcall(kind, mode)
+  end
+  if mode == 'cancel' and ok and done ~= false then stopped = uptime() end
   busy = false
   note('done ' .. tostring(done) .. ', microphones ' .. tostring(microphones()))
   if not ok then sf.log.warn('voice-message', tostring(done)) sf.playSound('end') return true end

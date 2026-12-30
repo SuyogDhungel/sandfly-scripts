@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-braille-helper',
   name = 'Braille keyboard helper',
   author = 'Suyog Dhungel',
-  version = '1',
+  version = '2',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Lets Advanced Braille Keyboard type in dialogs of SandFly, and puts text into fields that do not take it, such as the amount in banking apps.',
@@ -154,9 +154,9 @@ end)()
 
 local typing = (function()
 -- Some fields, such as the amount in banking and wallet apps, don't take what a Braille keyboard
--- types. This asks for the text in a plain box, where the keyboard always works, and then gives it
--- to the field in every way SandFly has, one after another, until the field shows it: as key
--- presses, as typed text, as new contents, and by pasting. An amount can also be pressed on a
+-- types. This asks for the text in a plain box, where the keyboard always works. Then it clears
+-- the field completely and pastes the text. If an app refuses to paste, it sets the text directly.
+-- An amount can also be pressed on a
 -- number pad of the app. Closing the keyboard is enough: the text goes in by itself. A field it
 -- was used for opens the box by itself from then on, unless that is turned off in the box. It never presses a button that sends or pays.
 local M = {}
@@ -214,64 +214,26 @@ local function settled(f, want, number)
   return false
 end
 
-local function connection()
-  local method = service():getInputMethod()
-  return method and method:getCurrentInputConnection()
-end
-
-local function selectAll(f)
-  local now = f:refresh() or f
-  local n = #contents(now) > 0 and utf8.len(contents(now)) or 0
-  if n > 0 then now:setSelection(0, n) sf.sleep(60) end
-end
-
-local KEYS = { ['.'] = 56, [' '] = 62, ['-'] = 69, ['@'] = 77, ['+'] = 81, ['/'] = 76, ['*'] = 17, ['#'] = 18 }
-local function keyOf(c)
-  if c:match('%d') then return 7 + tonumber(c) end
-  if c:match('%l') then return 29 + c:byte() - 97 end
-  return KEYS[c]
-end
-
 local NAMES = { zero = '0', one = '1', two = '2', three = '3', four = '4', five = '5', six = '6', seven = '7', eight = '8', nine = '9', dot = '.', point = '.', decimal = '.' }
 local function digitOf(b)
   local name = (b.text and b.text ~= '' and b.text or b.contentDescription or ''):lower():match('^%s*(.-)%s*$')
   return name:match('^[%d.]$') or NAMES[name] or name:match('^(%d)%s*[,\n ]%s*[a-z ,\n]*$') or name:match('^number (%d)$')
 end
 
-local WAYS = {
-  keys = function(f, text)
-    for i = 1, #text do if not keyOf(text:sub(i, i)) then return false end end
-    local c = connection()
-    if not c then return false end
-    selectAll(f)
-    local Event, clock = java.import('android.view.KeyEvent'), java.import('android.os.SystemClock')
-    for i = 1, #text do
-      local code, t = keyOf(text:sub(i, i)), clock:uptimeMillis()
-      c:sendKeyEvent(java.new(Event, t, t, 0, code, 0))
-      c:sendKeyEvent(java.new(Event, t, t, 1, code, 0))
-      sf.sleep(30)
-    end
-    return true
-  end,
-  typed = function(f, text)
-    local c = connection()
-    if not c then return false end
-    selectAll(f)
-    c:commitText(text, 1, nil)
-    return true
-  end,
-  contents = function(f, text) return f:setText(text) end,
-  paste = function(f, text)
-    if f.password then return false end
-    local before = sf.clipboard.get()
-    selectAll(f)
-    sf.clipboard.set(text)
-    local ok = f:perform('paste')
-    sf.sleep(400)
-    if before then sf.clipboard.set(before) end
-    return ok
-  end,
-}
+local function clear(f)
+  if contents(f) == '' and not f.password then return end
+  f:setText('')
+  sf.sleep(150)
+  local now = f:refresh() or f
+  local left = contents(now)
+  if left ~= '' then now:setSelection(0, utf8.len(left) or #left) sf.sleep(60) end   -- pasting then replaces it
+end
+
+local function paste(f, text)
+  sf.clipboard.set(text)
+  sf.sleep(100)
+  return f:perform('paste')
+end
 
 -- The app's own number pad: a button for each digit. Without a text, whether there is one.
 local function pad(text)
@@ -391,18 +353,20 @@ local function work()
     sf.sleep(400)
     f = f:refresh() or f
   end
-  local order = number and { 'keys', 'typed', 'contents', 'paste' } or { 'typed', 'contents', 'paste', 'keys' }
-  for _, way in ipairs(order) do
-    local ok, did = pcall(WAYS[way], f, text)
-    if not ok then sf.log.warn('type-text', way, 'failed') end
-    if ok and did and f.password then             -- scripts can't read a password, so it is typed once
-      sf.speak('Typed. Please check')
-      return
-    end
-    if ok and did and settled(f, text, number) then
-      sf.speak('The field now has ' .. contents(f:refresh() or f))
-      return
-    end
+  pcall(clear, f)
+  if f.password then                              -- not through the clipboard, and it can't be read back
+    f:setText(text)
+    sf.speak('Typed. Please check')
+    return
+  end
+  pcall(paste, f, text)
+  if not settled(f, text, number) then
+    pcall(clear, f:refresh() or f)
+    pcall(f.setText, f, text)
+  end
+  if settled(f, text, number) then
+    sf.speak('The field now has ' .. contents(f:refresh() or f))
+    return
   end
   if number and pad(text) then sf.speak('Pressed ' .. #text .. ' keys. Please check') return end
   local now = f:refresh()
