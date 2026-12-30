@@ -2,12 +2,12 @@ local manifest = {
   id = 'suyog-call-volume',
   name = 'Call media volume',
   author = 'Suyog Dhungel',
-  version = '1',
+  version = '2',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'During a call, keep one or two fingers on the screen and press a volume key to change the media volume. Without a finger, the keys change the call volume as usual.',
   homepage = 'https://github.com/SuyogDhungel/sandfly-scripts',
-  permissions = { 'speech', 'system', 'java' },
+  permissions = { 'speech', 'system', 'screen', 'java' },
 }
 
 -- With a finger on the screen, SandFly's volume keys change its own speech volume. During
@@ -37,11 +37,17 @@ local function inside(v)
   return math.max(v.min + 1, math.min(v.max - 1, v.level))
 end
 
+-- These two changes aren't the user's: Fast volume speech leaves them out.
+local function move(level)
+  pcall(function() java.import('java.lang.System'):setProperty('suyog.callvolume', tostring(os.time())) end)
+  sf.device.setVolume('accessibility', level)
+end
+
 local function duringCall()
   local v = look('accessibility')
   if not v then return end
   local own, keep = v.level, inside(v)
-  if keep ~= own then sf.device.setVolume('accessibility', keep) end
+  if keep ~= own then move(keep) end
   while inCall() do
     v = look('accessibility')
     if v and v.level ~= keep then
@@ -56,15 +62,44 @@ local function duringCall()
     end
     sf.sleep(80)
   end
-  if keep ~= own then sf.device.setVolume('accessibility', own) end
+  if keep ~= own then move(own) end
 end
 
-sf.run(function()
-  while true do
-    if inCall() then
-      local ok, why = pcall(duringCall)
-      if not ok then sf.log.warn('call volume', tostring(why)) end
-    end
-    sf.sleep(300)
+local M = {}
+-- Calls fn(mode) now and each time Android's audio mode changes (1 ringing, 2 and 3 a call).
+-- Android tells the script, so nothing has to be checked again and again.
+local function onCallMode(fn)
+  local ctx = java.import('android.app.ActivityThread'):currentApplication()
+  local audio = ctx:getSystemService('audio')
+  local last
+  local function now()
+    local ok, mode = pcall(function() return audio:getMode() end)
+    if ok and mode ~= last then last = mode fn(mode) end
   end
+  local listener
+  local function add() return pcall(function() audio:addOnModeChangedListener(ctx:getMainExecutor(), listener) end) end
+  local ok = pcall(function()
+    listener = java.proxy('android.media.AudioManager$OnModeChangedListener', { onModeChanged = function() sf.run(now) end })
+  end) and add()
+  if ok then
+    -- Also called when the script unloads, and then the timer doesn't run.
+    sf.onAppLeave(function()
+      pcall(function() audio:removeOnModeChangedListener(listener) end)
+      sf.setTimeout(function() add() now() end, 300)
+    end)
+    now()
+  else                                            -- before Android 12
+    while not M.stopped do now() sf.sleep(500) end
+  end
+end
+
+local busy = false
+sf.run(function()
+  onCallMode(function(mode)
+    if (mode ~= 2 and mode ~= 3) or busy then return end
+    busy = true
+    local ok, why = pcall(duringCall)
+    busy = false
+    if not ok then sf.log.warn('call volume', tostring(why)) end
+  end)
 end)

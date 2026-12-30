@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-volume',
   name = 'Fast volume speech',
   author = 'Suyog Dhungel',
-  version = '1',
+  version = '2',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Speaks the media, SandFly and ring volume at every step, at once. Turns off SandFly\'s own volume speech, which waits for the last press. To remove the script, run "Give volume speech back to SandFly" first.',
@@ -16,7 +16,7 @@ local manifest = {
 
 local NAMES = { media = 'Music', accessibility = 'SandFly', ring = 'Ring' }
 local KEY = 'pref_volume_change_feedback'      -- Volume keys > Volume change feedback
-local STEP = 80                                -- milliseconds between two looks
+local STREAMS = { media = 3, accessibility = 10, ring = 2 }
 
 local function context()
   return java.import('android.app.ActivityThread'):currentApplication()
@@ -51,41 +51,58 @@ local function takeOver()
   end
 end
 
+-- Whether the script Call media volume has just moved SandFly's volume itself.
+local function movedByScript()
+  local ok, at = pcall(function() return java.import('java.lang.System'):getProperty('suyog.callvolume', '0') end)
+  return ok and os.time() - (tonumber(at) or 0) <= 1
+end
+
 local running
 
+-- One quick question to Android per volume. Right after a change it looks often, otherwise
+-- seldom, to save battery. The ring volume changes rarely, so it is looked at less.
 local function watch()
   local me = {}
   running = me
-  local last, said, saidAt, tick = {}, nil, 0, 0
-  local call, quietUntil = inCall(), 0
-  for stream in pairs(NAMES) do local v = look(stream) last[stream] = v and v.level end
+  local audio = context():getSystemService('audio')
+  local function level(stream)
+    local ok, n = pcall(function() return audio:getStreamVolume(STREAMS[stream]) end)
+    return ok and n or nil
+  end
+  local last, said, saidAt, clock, awake, turn = {}, nil, -10000, 0, 0, 0
+  for stream in pairs(NAMES) do last[stream] = level(stream) end
   while running == me do
-    tick = tick + 1
+    turn = turn + 1
     -- Tells the script Call media volume, in the same app, that this one speaks.
-    pcall(function() java.import('java.lang.System'):setProperty('suyog.volume', tostring(os.time())) end)
-    local now = inCall()
-    if now ~= call then call, quietUntil = now, tick + 10 end      -- volumes may move when a call starts or ends
+    if turn % 6 == 1 then pcall(function() java.import('java.lang.System'):setProperty('suyog.volume', tostring(os.time())) end) end
     for stream, name in pairs(NAMES) do
-      local v = look(stream)
-      local old = last[stream]
-      if v and old and v.level ~= old then
-        local speak = tick > quietUntil
-        if speak and call and stream == 'accessibility' then
-          -- The script Call media volume takes this step back and changes the media volume instead.
-          sf.sleep(200)
-          v = look(stream) or v
-          if v.level == old then speak = false end
-        end
-        last[stream] = v.level
-        if speak then
-          local percent = math.floor((v.level - v.min) * 100 / math.max(1, v.max - v.min) + 0.5)
-          local text = said == stream and tick - saidAt < 40 and tostring(percent) or name .. ' ' .. percent
-          said, saidAt = stream, tick
-          pcall(sf.speak, text, { interrupt = true })
-        end
-      elseif v then last[stream] = v.level end
+      if stream ~= 'ring' or turn % 6 == 0 or clock < awake then
+        local n, old = level(stream), last[stream]
+        if n and old and n ~= old then
+          local speak = true
+          if stream == 'accessibility' and movedByScript() then speak = false
+          elseif stream == 'accessibility' and inCall() then
+            -- The script Call media volume takes this step back and changes the media volume instead.
+            sf.sleep(200)
+            clock = clock + 200
+            n = level(stream) or n
+            speak = n ~= old
+          end
+          last[stream] = n
+          awake = clock + 5000
+          local v = speak and look(stream)
+          if v then
+            local percent = math.floor((n - v.min) * 100 / math.max(1, v.max - v.min) + 0.5)
+            local text = said == stream and clock - saidAt < 3000 and tostring(percent) or name .. ' ' .. percent
+            said, saidAt = stream, clock
+            pcall(sf.speak, text, { interrupt = true })
+          end
+        elseif n then last[stream] = n end
+      end
     end
-    sf.sleep(STEP)
+    local pause = clock < awake and 60 or 160
+    sf.sleep(pause)
+    clock = clock + pause
   end
 end
 

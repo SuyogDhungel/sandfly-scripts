@@ -25,6 +25,8 @@ The scripts work as soon as they are installed. There is nothing to set up.
 
 **Call media volume** holds SandFly's own volume one step below its loudest during a call, so that every press can be noticed, and puts it back after the call. Holding two fingers still for 5 seconds starts turning SandFly off, so lift them between presses, or use one finger.
 
+To save battery, the call scripts do nothing until Android tells them that a call starts, and no script runs while the screen is off. Fast volume speech asks Android for the volume about 6 times a second, and more often for 5 seconds after a change.
+
 These scripts ask for the Java permission, except the fancy text reader. SandFly has no other way for a script to see that a call is going on, to change its own volume setting or to play silence as an alarm sound.
 
 ## Add a script
