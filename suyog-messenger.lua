@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-messenger',
   name = 'Messenger gestures',
   author = 'Suyog Dhungel',
-  version = '7',
+  version = '8',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Voice messages, calls, microphone and speaker in Messenger with swipes.',
@@ -238,8 +238,9 @@ local voice = (function()
 -- While Telegram records,
 -- its Send and Cancel say yes to a click but do nothing, so they are touched. All apps made from
 -- Telegram's code, such as Telegraph, Nekogram and OctoGram, have the same buttons.
--- Viber and Instagram hide their button from screen readers, so its place is worked out from the
--- message box beside it.
+-- Viber hides its button from screen readers, so its place is worked out from the message box beside it.
+-- Instagram's is looked for by name, as one press starts and locks a recording there; if the row has
+-- only More, it is looked for in that. A button with another name is never pressed for it.
 -- Whether an app records is asked of Android itself, as buttons of the last recording can stay
 -- in what the screen tells: then the second message was never started.
 local M = {}
@@ -701,6 +702,17 @@ local function telegram(mode)
     return true
   end
   local rank, item = look({ SEND, named('Go to message'), named('Record voice message'), named('Record video message') })
+  -- A chat that is still being drawn has a text box before it has the button.
+  for _ = 1, 5 do
+    if rank or not sf.screen.find({ editable = true, visible = true }) then break end
+    sf.sleep(200)
+    pcall(function() service():clearCache() end)
+    rank, item = look({ SEND, named('Go to message'), named('Record voice message'), named('Record video message') })
+  end
+  if rank == 2 then                               -- further up in the chat: record all the same
+    local r, i = look({ named('Record voice message'), named('Record video message') })
+    if r then rank, item = r + 2, i end
+  end
   note('found ' .. tostring(rank))
   if rank == 1 and not item.contentDescription then  -- left over from the last recording
     rank, item = look({ named('Go to message'), named('Record voice message'), named('Record video message') })
@@ -730,7 +742,7 @@ local HIDDEN = {
   ['com.viber.voip'] = { send = { 'send_button', 'btn_send', 'send_message' }, voice = { 'record_voice', 'voice_message', 'btn_ptt', 'record_button' },
     across = 0.917, ways = { { 700, 400 }, { 1100, 450 } } },
   ['com.instagram.android'] = { send = { 'row_thread_composer_direct_send_button', 'row_thread_composer_button_send', 'row_thread_composer_button_send_prism', 'row_thread_composer_send_button_container', 'voice_send_button' },
-    voice = { 'row_thread_composer_voice', 'row_thread_composer_button_voice', 'row_thread_composer_mic' }, beside = 24, eyes = true, ends = true, ways = { { 700, 220 }, { 1000, 260 } } },
+    voice = { 'row_thread_composer_voice', 'row_thread_composer_button_voice', 'row_thread_composer_mic' }, beside = 24, eyes = true, ends = true, press = true, ways = { { 700, 220 }, { 1000, 260 } } },
 }
 
 local function byId(names)
@@ -792,6 +804,89 @@ local function icons(from, to, y, d)
   return out
 end
 
+-- What the names of a button for voice messages have in them, and what those of other things have.
+local function voiceName(i)
+  for _, t in ipairs({ i.contentDescription or '', i.text or '', i.tooltip or '', i.hint or '' }) do
+    t = t:lower()
+    if #t <= 80 and (t:find('voice', 1, true) or t:find('record', 1, true) or t:find('microphone', 1, true) or t:find('audio message', 1, true) or t:find('audio clip', 1, true))
+      and not (t:find('play', 1, true) or t:find('pause', 1, true) or t:find('call', 1, true) or t:find('video', 1, true) or t:find('sent', 1, true)
+        or t:find('seen', 1, true) or t:find('%d:%d%d') or t:find('second', 1, true) or t:find(' from ', 1, true) or t:find('effect', 1, true)) then return true end
+  end
+  return false
+end
+
+-- The button by name, also when the app says that it isn't shown. In the row of the message box, or
+-- anywhere below "above".
+local function voiceButton(f, above)
+  local top, bottom = above or f and f.bounds.top - 40, above and 1e9 or f and f.bounds.bottom + 40
+  if not top then return nil end
+  local best
+  for _, i in ipairs(sf.screen.findAll({ matches = 'voice|record|microphone|audio (message|clip)' }, 60)) do
+    local b = i.bounds
+    if b and not i.editable and b.right > b.left and b.bottom > top and b.top < bottom and voiceName(i) and (not best or i.clickable and not best.clickable) then best = i end
+  end
+  if best or above or not f or not sf.screen.at then return best end
+  -- What a finger would find there, step by step.
+  local info = sf.device.info().screen
+  local y = (f.bounds.top + f.bounds.bottom) // 2
+  for x = math.floor(info.width * 0.4), info.width - 10, math.max(20, info.width // 40) do
+    local ok, i = pcall(sf.screen.at, x, y)
+    if ok and i and not i.editable and voiceName(i) then return i end
+  end
+end
+
+-- The names in the row of the message box, for the report: buttons only, nothing that somebody wrote.
+local function rowNames(f)
+  local out = {}
+  for _, i in ipairs(sf.screen.findAll({ kind = 'clickable' }, 200)) do
+    local b = i.bounds
+    if b and not i.editable and b.bottom > f.bounds.top and b.top < f.bounds.bottom then
+      out[#out + 1] = tostring(i.contentDescription or i.id or i.className):match('([^/]*)$'):sub(1, 40)
+    end
+  end
+  return table.concat(out, ' | ')
+end
+
+-- Instagram: one press on the button. nil when there is no button with such a name.
+local function pressToRecord(f)
+  local item = byId({ 'row_thread_composer_voice', 'row_thread_composer_button_voice', 'row_thread_composer_mic' }) or voiceButton(f)
+  if not item then
+    -- The row can be folded up behind More.
+    for _, i in ipairs(sf.screen.findAll({ matches = '^(more|open more|see more|show more|expand|plus$|add$)', kind = 'clickable' }, 20)) do
+      local b = i.bounds
+      if b and not i.editable and b.bottom > f.bounds.top and b.top < f.bounds.bottom then
+        sf.screen.click(i)
+        for _ = 1, 6 do
+          sf.sleep(200)
+          item = voiceButton(nil, f.bounds.top - (sf.device.info().screen.height or 2340) // 2)
+          if item then break end
+        end
+        if not item then sf.commands.run('BACK') sf.sleep(300) end
+        break
+      end
+    end
+  end
+  if not item then return nil end
+  sf.speak('Record', { interrupt = true, wait = true })
+  sf.sleep(150)
+  for _, way in ipairs({ function() return sf.screen.click(item) end, function() return press(item:refresh() or item) end }) do
+    pcall(way)
+    local ok = becomes(true)
+    if ok == nil then sf.sleep(300) ok = look({ CANCEL, named('Delete'), named('Discard'), SEND }) and true or false end
+    if ok then return true end
+  end
+  return false, item
+end
+
+-- Whether what is drawn at a place has a name that is not one for voice messages.
+local function otherButton(x, y)
+  if not sf.screen.at then return false end
+  local ok, i = pcall(sf.screen.at, x, y)
+  if not ok or not i or i.editable then return false end
+  local name = i.contentDescription or i.text or ''
+  return i.clickable and name ~= '' and not voiceName(i)
+end
+
 local lastY = {}
 local function place(app, package, try)
   local f = box()
@@ -810,11 +905,12 @@ local function place(app, package, try)
   lastY[package] = y
   if app.eyes then
     -- Where it was when it last worked, else where the first icon after the text is drawn.
-    local known = sf.storage.get('voice.x', {})[package .. info.width]
-    if known and (try or 1) == 1 then return known, y end
+    local known = sf.storage.get('voice.x2', {})[package .. info.width]
+    if known and (try or 1) == 1 and not otherButton(known, y) then return known, y end
     local from = b.right < info.width * 0.85 and b.right - 6 * d or b.left + (b.right - b.left) * 0.45
     local ok, seen = pcall(icons, from, info.width, y, d)
-    if ok and seen[1] then return seen[1], y end
+    for _, x in ipairs(ok and seen or {}) do if not otherButton(x, y) then return x, y end end
+    if ok and seen[1] then return nil end      -- every picture there is another button
     if not ok then sf.log.warn('voice-message', tostring(seen)) end
   end
   -- An unnamed picture just right of the text is the microphone.
@@ -824,8 +920,10 @@ local function place(app, package, try)
     if c and not i.editable and c.left >= b.right - 60 * d and c.top < y and c.bottom > y and c.right - c.left < 80 * d
       and c.left > (b.left + b.right) // 2 and (not first or c.left < first.bounds.left) then first = i end
   end
-  if first then return middle(first) end
-  return math.min(math.floor(b.right + app.beside * d), info.width - 20), y
+  if first and not (app.press and (first.contentDescription or first.text) and not voiceName(first)) then return middle(first) end
+  local x = math.min(math.floor(b.right + app.beside * d), info.width - 20)
+  if otherButton(x, y) then return nil end
+  return x, y
 end
 
 -- A button that has no name at the end of the row while it records: Send right, the bin left.
@@ -857,9 +955,16 @@ local function hidden(app, mode, package)
   local _, item = look({ SEND, named('Send voice'), named('Send message') })
   item = item or byId(app.send)
   if item then
-    sf.screen.click(item)
-    say('Sent')
-    return true
+    if not app.press or not on then
+      sf.screen.click(item)
+      say('Sent')
+      return true
+    end
+    -- It is sent when the recording has ended.
+    for _, way in ipairs({ function() return sf.screen.click(item) end, function() return press(item:refresh() or item) end }) do
+      pcall(way)
+      if becomes(false) then say('Sent') return true end
+    end
   end
   if on and app.ends then
     say(rowEnd(package, true) and 'Sent' or 'Send button not found')
@@ -879,10 +984,21 @@ local function hidden(app, mode, package)
     return true
   end
   if not f and not byId(app.voice) then return false end
+  if app.press and f then
+    local done = pressToRecord(f)
+    if done then return true end
+    if done == false then failed('Recording did not start') return true end
+    note('row: ' .. rowNames(f))
+    if not place(app, package) then
+      if shell and shell.report then shell.report('no voice button. Row: ' .. rowNames(f)) end
+      sf.speak('Voice message button not found')
+      return true
+    end
+  end
   local good, x = holdUntilRecording(function(try) return place(app, package, try) end, function() return look({ CANCEL, named('Delete'), named('Discard'), SEND }) and true or false end, app.ways)
   if app.eyes then
-    local all, name = sf.storage.get('voice.x', {}), package .. sf.device.info().screen.width
-    if good and x or good == false then all[name] = good and x or nil sf.storage.set('voice.x', all) end
+    local all, name = sf.storage.get('voice.x2', {}), package .. sf.device.info().screen.width
+    if good and x or good == false then all[name] = good and x or nil sf.storage.set('voice.x2', all) end
   end
   return true
 end

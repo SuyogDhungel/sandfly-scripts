@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-shortcut-swipes',
   name = 'Shortcut swipes',
   author = 'Suyog Dhungel',
-  version = '1',
+  version = '2',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or any buttons you name, as the shortcut gestures of Jieshuo do.',
@@ -69,6 +69,7 @@ local tool = (function()
 -- down its right one, and they try, in this order:
 --   A call, with any navigation type: up declines or ends it, down answers or changes the speaker.
 --   The text field that is typed in: the cursor goes back or on by a character.
+--   A button name that he added himself: first of all, also in lists.
 --   A slider: up is more, down is less.
 --   A list: the item above or below.
 --   A dialog without a text field: up is its second button (Cancel), down its first (OK).
@@ -78,6 +79,10 @@ local tool = (function()
 -- With another navigation type, the swipe stays SandFly's: "run" then answers false at once.
 -- "run('edit')" is for changing the button names. Without changes, the default names are used.
 -- As in Jieshuo, a * before or after a name stands for more text, and A&B is A where B is shown too.
+-- Names count in any casing, and only for buttons: what can be pressed, or a text alone in something
+-- that can be pressed, but no message, row of a list or text field.
+-- Don't put a repeated group with | or repetition in a "matches": SandFly refuses the pattern with an
+-- error (Macros.compilePattern), and version 2 pressed nothing at all in a call because of one.
 -- OK, Accept and Continue are never pressed in banks and wallets, where they can pay.
 local M = {}
 
@@ -90,16 +95,29 @@ M.words = {
 }
 local PAYS = { ok = true, accept = true, continue = true, confirm = true, pay = true, send = true, submit = true, proceed = true, yes = true, next = true }
 
-local CALL = {
-  up = { [[^(hang ?up( the call)?|reject( call)?|decline( voice| video)?( call)?|end( voice| video)? call|leave call|.*swipe left to decline.*)$]] },
-  down = { [[^(answer( a| voice| video)*( call)?|accept( call)?|.*swipe right to answer.*)$]],
-    [[^(speaker( ?phone)?( on| off)?|turn (on|off) speaker( ?phone)?|turn speaker( ?phone)? (on|off)|audio source, (phone|speaker))$]] },
-}
 -- WhatsApp's own buttons, those Jieshuo looks for, and the actions of the setup that press them the right way.
 local WHATSAPP = {
   up = { { 'decline_incoming_call_view', 'wa-cancel' }, { 'end_call_btn', 'wa-cancel' }, { 'footer_end_call_btn' }, { 'end_call_button' } },
   down = { { 'accept_incoming_call_view', 'wa-record' }, { 'speaker_btn' }, { 'audio_route_button' } },
 }
+
+-- Which of a call screen's buttons a name is: 1 comes before 2. A button that answers or declines with a
+-- message is neither.
+local CALL = {}
+function CALL.up(t)
+  if #t > 60 then return nil end
+  if t:find('swipe left to decline', 1, true) then return 1 end
+  if t:find('message', 1, true) or t:find('reply', 1, true) then return nil end
+  if t:find('^hang ?up') or t:find('^reject') or t:find('^decline') or t:find('^leave call') or t:find('^end call') or t:find('^end %a+ call')
+    or t == 'end' or t == 'leave' then return 1 end
+end
+function CALL.down(t, m)
+  if #t > 60 then return nil end
+  if t:find('swipe right to answer', 1, true) then return 1 end
+  if t:find('message', 1, true) or t:find('reply', 1, true) then return nil end
+  if t:find('^answer') or t == 'accept' or t:find('^accept %a* ?call') then return 1 end
+  if m ~= 1 and (t:find('speaker', 1, true) or t:find('^audio source') or t:find('^audio output') or t:find('^audio route')) then return 2 end
+end
 
 local store
 local function control()
@@ -118,13 +136,79 @@ end
 
 local function log(what) if shell.log then shell.log('shortcut', what) end end
 
+local function trim(t) return (tostring(t):gsub('^%s+', ''):gsub('%s+$', '')) end
+
+-- Small letters, also for the Latin, Greek and Cyrillic letters that Lua itself doesn't know.
+local function fold(t)
+  t = trim(t):lower():gsub('%s+', ' ')
+  if not t:find('[\195-\209]') then return t end
+  local ok, small = pcall(function()
+    return (t:gsub('[\195-\209][\128-\191]', function(c)
+      local n = utf8.codepoint(c)
+      if n >= 0xC0 and n <= 0xDE and n ~= 0xD7 or n >= 0x391 and n <= 0x3A9 or n >= 0x410 and n <= 0x42F then return utf8.char(n + 32) end
+      if n >= 0x400 and n <= 0x40F then return utf8.char(n + 80) end
+      if (n >= 0x100 and n <= 0x137 or n >= 0x14A and n <= 0x177) and n % 2 == 0 then return utf8.char(n + 1) end
+      if (n >= 0x139 and n <= 0x148 or n >= 0x179 and n <= 0x17E) and n % 2 == 1 then return utf8.char(n + 1) end
+      return c
+    end))
+  end)
+  return ok and small or t
+end
+
+local function label(i)
+  for _, t in ipairs({ i.contentDescription or '', i.text or '', i.tooltip or '' }) do if trim(t) ~= '' then return t end end
+end
+
+-- Presses, and says the name. "done" tells later whether it worked, where that can be known.
 local function press(item, what)
   if not item then return false end
-  local name = item.contentDescription or item.text
+  local target = item.press or item
+  local name = item.name or label(item)
   log(what)
-  if not sf.screen.click(item) then return false end
+  if not sf.screen.click(target) and not (target.tap and target:tap()) then return false end
   if name and name ~= '' and #name <= 160 then sf.speak(name) end
   return true
+end
+
+-- What to press for an item with a name that fits, or nil when it is no button.
+local function button(i)
+  if i.editable or i.enabled == false then return nil end
+  local class = tostring(i.className or '')
+  local real = class:find('Button') or i.role == 'button' or i.role == 'image_button' or i.checkable
+  if i.clickable then
+    if not real and i.longClickable and class:find('TextView') then return nil end      -- a message
+    return i
+  end
+  if real then return i end
+  -- A text in something that can be pressed, when it is all that is in it.
+  local own, at = fold(label(i) or ''), i
+  for _ = 1, 3 do
+    at = at.parent and at:parent()
+    if not at or at.scrollable then return nil end
+    if at.clickable then
+      if at.longClickable or at.enabled == false then return nil end
+      local ok, inside = pcall(function() return at:findAll({ matches = '\\S' }, 6) end)
+      for _, x in ipairs(ok and inside or {}) do
+        local t = fold(label(x) or '')
+        if t ~= '' and t ~= own then return nil end
+      end
+      return at
+    end
+  end
+end
+
+-- The names a button can go by: its texts, and what stands before a comma, as in "Speaker, off".
+local function names(i)
+  local out = {}
+  for _, t in ipairs({ i.contentDescription or '', i.text or '', i.tooltip or '' }) do
+    t = fold(t)
+    if t ~= '' then
+      out[#out + 1] = t
+      local first = trim(t:match('^([^,;:.(]+)') or '')
+      if first ~= '' and first ~= t then out[#out + 1] = first end
+    end
+  end
+  return out
 end
 
 -- An incoming call can be a small window over another app, so all windows are looked through.
@@ -145,11 +229,28 @@ local function call(way, m)
       end
     end
   end
-  for _, words in ipairs(CALL[way]) do
-    for _, root in ipairs(roots()) do
-      local item = root:find({ matches = words, kind = 'clickable', visible = true })
-      if item then return press(item, 'call ' .. way) end
+  local best, rank
+  for _, root in ipairs(roots()) do
+    local ok, list = pcall(function()
+      return root:findAll({ matches = way == 'up' and 'hang ?up|reject|decline|end|leave' or 'answer|accept|speaker|audio (source|output|route)', visible = true }, 60)
+    end)
+    for _, i in ipairs(ok and list or {}) do
+      for _, t in ipairs(names(i)) do
+        local r = CALL[way](t, m)
+        if r and (not rank or r < rank) then
+          local target = button(i)
+          if target then best, rank = { press = target, name = label(i) }, r end
+        end
+      end
     end
+  end
+  if best and press(best, 'call ' .. way) then
+    -- Some call screens take a press and do nothing: then through Android.
+    if m == 1 and (way == 'up' or rank == 1) then
+      sf.sleep(900)
+      if mode() == 1 then sf.commands.run(way == 'up' and 'END_CALL' or 'ANSWER_CALL') end
+    end
+    return true
   end
   -- A phone call, with no button on the screen: through Android, as Jieshuo does.
   if m == 1 or (m == 2 and way == 'up') then
@@ -180,54 +281,65 @@ local function dialog(way, pkg)
   return press(item, 'dialog ' .. way)
 end
 
-local function trim(t) return (tostring(t):gsub('^%s+', ''):gsub('%s+$', '')) end
-
 function M.list(way)
   local own = sf.storage.get('shortcutwords', {})[way]
   return own and #own > 0 and own or M.words[way]
 end
 
--- A name of the list as a pattern, with the name that has to be shown as well, if any.
-local function pattern(word)
+-- A name of the list in parts: the name, its stars, and the name that has to be shown as well, if any.
+local function parts(word)
   local first, second = word:match('^(.-)&(.+)$')
   local name = trim(first or word)
   local open, close = name:sub(1, 1) == '*', #name > 1 and name:sub(-1) == '*'
   name = trim(name:gsub('^%*', ''):gsub('%*$', ''))
   if name == '' then return nil end
-  local safe = name:gsub('[%^%$%(%)%%%.%[%]%*%+%-%?{}|\\]', '\\%0')
-  return (open and '.*' or '') .. safe .. (close and '.*' or ''), second and trim(second) or nil, name
+  return name, open, close, second and trim(second) or nil
 end
 
-local function fits(text, word)
-  text = trim(text or ''):lower()
-  local name = trim(word:match('^(.-)&') or word):lower()
-  local open, close = name:sub(1, 1) == '*', #name > 1 and name:sub(-1) == '*'
-  name = trim(name:gsub('^%*', ''):gsub('%*$', ''))
-  if text == '' or name == '' then return false end
-  if open and close then return text:find(name, 1, true) ~= nil end
-  if open then return text:sub(-#name) == name end
-  if close then return text:sub(1, #name) == name end
-  return text == name
-end
+local function safe(name) return (name:gsub('[%^%$%(%)%%%.%[%]%*%+%-%?{}|\\]', '\\%0'):gsub('%s+', '\\s+')) end
 
-local function named(way, pkg)
-  local money, words, parts = shell.money(pkg), {}, {}
-  for _, w in ipairs(M.list(way)) do
-    local p, _, name = pattern(w)
-    if p and not (money and PAYS[name:lower()]) then words[#words + 1] = w parts[#parts + 1] = p end
+local function fits(texts, word)
+  local name, open, close = parts(word)
+  if not name then return false end
+  name = fold(name)
+  for _, text in ipairs(texts) do
+    if open and close and text:find(name, 1, true) or open and not close and text:sub(-#name) == name
+      or close and not open and text:sub(1, #name) == name or text == name then return true end
   end
-  if #parts == 0 then return false end
-  local found = sf.screen.findAll({ matches = '^\\s*(' .. table.concat(parts, '|') .. ')\\s*$', kind = 'clickable', visible = true }, 20)
-  if #found == 0 then return false end
-  for _, w in ipairs(words) do                               -- the first name of the list counts first
-    for _, i in ipairs(found) do
-      if fits(i.contentDescription, w) or fits(i.text, w) then
-        local also = select(2, pattern(w))
-        if not also or sf.screen.find({ contains = also, visible = true }) then return press(i, 'button ' .. way) end
+  return false
+end
+
+-- Presses the first name of the list that is a button on the screen.
+local function named(way, pkg, list)
+  local money, words, any = shell.money(pkg), {}, {}
+  for _, w in ipairs(list) do
+    local name = parts(w)
+    if name and not (money and PAYS[fold(name)]) then words[#words + 1] = w any[#any + 1] = safe(name) end
+  end
+  if #words == 0 then return false end
+  local found = {}
+  for _, i in ipairs(sf.screen.findAll({ matches = '(' .. table.concat(any, '|') .. ')', visible = true }, 200)) do
+    found[#found + 1] = { item = i, texts = names(i) }
+  end
+  for _, w in ipairs(words) do
+    for _, f in ipairs(found) do
+      if fits(f.texts, w) then
+        if f.press == nil then f.press = button(f.item) or false end
+        local also = select(4, parts(w))
+        if f.press and (not also or sf.screen.find({ contains = also, visible = true }))
+          and press({ press = f.press, name = label(f.item) }, 'button ' .. way) then return true end
       end
     end
   end
   return false
+end
+
+-- The names he added himself.
+local function added(way)
+  local out, usual = {}, {}
+  for _, w in ipairs(M.words[way]) do usual[fold(w)] = true end
+  for _, w in ipairs(sf.storage.get('shortcutwords', {})[way] or {}) do if not usual[fold(w)] then out[#out + 1] = w end end
+  return out
 end
 
 -- YouTube's short videos.
@@ -243,10 +355,13 @@ local function homePage(way, pkg)
 end
 
 local function go(way)
+  if sf.storage.get('shortcutsoff', false) then return false end
   local app = sf.app()
   local pkg = app and app.package or ''
   local m = mode()
-  if m >= 1 and m <= 3 and call(way, m) then return true end
+  if m >= 1 and m <= 3 then
+    if m ~= 1 and named(way, pkg, added(way)) or call(way, m) then return true end
+  end
   if not default(control()) then return false end
   local item = sf.screen.focused()
   local place
@@ -255,6 +370,9 @@ local function go(way)
       item:moveCursor('character', way == 'up' and 'previous' or 'next')
       return true
     end
+  end
+  if named(way, pkg, added(way)) then return true end
+  if item then
     if item.range and tostring(item.className or ''):find('SeekBar') then
       item:perform(way == 'up' and 'scrollForward' or 'scrollBackward')
       return true
@@ -262,7 +380,7 @@ local function go(way)
     place = around(item)
   end
   if place ~= 'list' then
-    if short(way, pkg) or dialog(way, pkg) or named(way, pkg) or homePage(way, pkg) then return true end
+    if short(way, pkg) or dialog(way, pkg) or named(way, pkg, M.list(way)) or homePage(way, pkg) then return true end
     if place == 'web' and item:nextHtmlElement('HEADING', way == 'up' and 'previous' or 'next') then return true end
   end
   sf.commands.run(way == 'up' and 'MOVE_TO_ITEM_ABOVE' or 'MOVE_TO_ITEM_BELOW')
@@ -282,50 +400,53 @@ local function add(way, word)
   word = trim(word or '')
   if word == '' then return end
   local words = copy(M.list(way))
-  for _, w in ipairs(words) do if w:lower() == word:lower() then sf.speak(word .. ' is already in the list') return end end
+  for _, w in ipairs(words) do if fold(w) == fold(word) then sf.speak(word .. ' is already in the list') return end end
   table.insert(words, 1, word)                               -- what is added counts before the rest
   keep(way, words)
   sf.speak(word .. ' added')
 end
 
+-- One screen: a switch at the top for all of it, then the names. No name has a box of its own to tick.
 local function edit()
-  -- The button that had the focus, before the dialogs take the focus.
+  -- The button that had the focus, before the window takes the focus.
   local ok, item = pcall(sf.screen.focused)
-  local here = ok and item and (item.contentDescription or item.text) or nil
+  local here = ok and item and label(item) or nil
   here = here and trim(here) or nil
   if here == '' or here and #here > 80 then here = nil end
-  while true do
-    local way = sf.ui.choose('Shortcut buttons', { { value = 'up', label = 'Swipe up, ' .. #M.list('up') .. ' names' },
-      { value = 'down', label = 'Swipe down, ' .. #M.list('down') .. ' names' }, { value = 'reset', label = 'Use the default names' } })
-    if not way then return end
-    if way == 'reset' then
-      if sf.ui.confirm('Remove your own names and use the default ones?', { title = 'Shortcut buttons' }) then
-        sf.storage.remove('shortcutwords')
-        sf.speak('Default names are used')
-      end
-    else
-      while true do
-        local choices = { { value = 'add', label = 'Add a button name' } }
-        if here then choices[2] = { value = 'here', label = 'Add the focused button: ' .. here } end
-        for i, w in ipairs(M.list(way)) do choices[#choices + 1] = { value = i, label = w } end
-        local pick = sf.ui.choose('Swipe ' .. way .. ' presses the first of these it finds', choices)
-        if not pick then break end
-        if pick == 'add' then add(way, sf.ui.prompt('Button name, as SandFly reads it', { hint = 'Name' }))
-        elseif pick == 'here' then add(way, here)
-        else
-          local words = copy(M.list(way))
-          if sf.ui.confirm('Remove ' .. words[pick] .. '?', { title = 'Swipe ' .. way, ok = 'Remove' }) then
-            if #words == 1 then sf.speak('The last name stays. Add another first')
-            else
-              local gone = table.remove(words, pick)
-              keep(way, words)
-              sf.speak(gone .. ' removed')
-            end
-          end
-        end
-      end
-    end
+  local form
+  local function rows(way)
+    local out = {}
+    for i, w in ipairs(M.list(way)) do out[i] = { value = tostring(i), label = w } end
+    return out
   end
+  local function fresh() for _, way in ipairs({ 'up', 'down' }) do form:set(way, { items = rows(way) }) end end
+  local items = { { type = 'switch', id = 'on', label = 'Use shortcut swipes', value = not sf.storage.get('shortcutsoff', false),
+    onChange = function(on) if on then sf.storage.remove('shortcutsoff') else sf.storage.set('shortcutsoff', true) end end } }
+  for _, way in ipairs({ 'up', 'down' }) do
+    items[#items + 1] = { type = 'heading', label = 'Swipe ' .. way .. ' presses the first of these on the screen' }
+    items[#items + 1] = { type = 'button', id = 'add' .. way, label = 'Add a button name to swipe ' .. way, onClick = function()
+      add(way, sf.ui.prompt('Button name, as SandFly reads it', { hint = 'Name' })) fresh() end }
+    if here then
+      items[#items + 1] = { type = 'button', id = 'here' .. way, label = 'Add ' .. here .. ' to swipe ' .. way, onClick = function() add(way, here) fresh() end }
+    end
+    items[#items + 1] = { type = 'items', id = way, items = rows(way), onSelect = function(value)
+      local words = copy(M.list(way))
+      local n = math.tointeger(tonumber(value))
+      if not n or not words[n] or not sf.ui.confirm('Remove ' .. words[n] .. '?', { title = 'Swipe ' .. way, ok = 'Remove' }) then return end
+      if #words == 1 then sf.speak('The last name stays. Add another first') return end
+      local gone = table.remove(words, n)
+      keep(way, words)
+      fresh()
+      sf.speak(gone .. ' removed')
+    end }
+  end
+  items[#items + 1] = { type = 'button', id = 'reset', label = 'Use the default names', onClick = function()
+    if not sf.ui.confirm('Remove your own names and use the default ones?', { title = 'Shortcut buttons' }) then return end
+    sf.storage.remove('shortcutwords')
+    fresh()
+    sf.speak('Default names are used')
+  end }
+  form = sf.ui.window({ title = 'Shortcut buttons', items = items })
 end
 
 function M.run(what)
@@ -347,7 +468,7 @@ Players and other screens: up presses Previous or Rewind, down presses Next or F
 Home screen: the page before or after. Web page: the heading before or after.
 Anywhere else: the item above or below.
 
-Your own buttons: open the SandFly menu and choose Shortcut buttons. Choose Swipe up or Swipe down, then Add a button name, or Add the focused button. The first name in the list that is on the screen is pressed. A star before or after a name stands for more text, as in Skip*. Double-tap a name to remove it. If you add nothing, the default names are used.
+Your own buttons: open the SandFly menu and choose Shortcut buttons. Choose Add a button name to swipe up or down, or add the button you were on. Your own names come first, also in lists. Capital or small letters make no difference, and only buttons are pressed. A star before or after a name stands for more text, as in Skip*. Double-tap a name to remove it. If you add nothing, the default names are used. The switch at the top turns all of it on or off.
 
 The default names have Back and Navigate up for swipe up, so outside a list it can leave a screen. Remove them if you do not want that.
 

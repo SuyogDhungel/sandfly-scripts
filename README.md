@@ -60,12 +60,13 @@ These scripts ask for the Java permission, except the fancy text reader. SandFly
 
 **Your own buttons**
 
-1. Move to the button you want to add.
-2. Open the SandFly menu and choose **Shortcut buttons**, then **Swipe up** or **Swipe down**.
-3. Choose **Add the focused button**, or **Add a button name** to type it.
-4. To remove a name, double-tap it in the list.
+1. Go to the button you want, or remember its name.
+2. Open the SandFly menu and choose **Shortcut buttons**.
+3. Choose **Add a button name to swipe up** or **swipe down**, or add the button you were on.
 
-The first name in the list that is on the screen is pressed. A star stands for more text, as in `Skip*`. If you add nothing, the default names are used. They include Back and Navigate up for swipe up, so outside a list it can leave a screen; remove those two if you don't want that.
+Your own names come first, also in lists and calls. Capital or small letters make no difference, and only buttons are pressed. The first name in the list that is on the screen is pressed. A star stands for more text, as in `Skip*`. Double-tap a name to remove it. If you add nothing, the default names are used. They include Back and Navigate up for swipe up, so outside a list it can leave a screen; remove them if you do not want that.
+
+The switch at the top of that window turns the swipes on or off. Except in a call, the swipes and your own buttons work only while the reading control is **Default**.
 
 In banks and wallets that the script knows, it never presses OK, Accept, Continue and the like. **How to use shortcut swipes** in the SandFly menu shows the help again.
 
