@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-whatsapp',
   name = 'WhatsApp gestures',
   author = 'Suyog Dhungel',
-  version = '10',
+  version = '11',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Record, send and cancel voice messages, answer and end calls in WhatsApp with a swipe.',
@@ -60,6 +60,12 @@ local function note(text)
   if #shell.keyboard > 30 then table.remove(shell.keyboard, 1) end
 end
 
+-- Android's kinds of recording that an app's voice message can be: default, microphone, camera, speech,
+-- unprocessed and performance. Left out: calls, sound of the phone itself, "Hey Google" (1999), and what the
+-- maker of the phone adds. His Samsung opens a source 16 of its own now and then, with no app recording;
+-- counted as one, it made a first swipe try to send instead of record.
+local APP_SOURCES = { [0] = true, [1] = true, [5] = true, [6] = true, [9] = true, [10] = true }
+
 local function service() return java.import('io.github.aaron_gh.sandfly.screenreader.SandFlyService'):getInstance() end
 
 -- How many recordings are running, or nil when Android doesn't tell.
@@ -70,9 +76,9 @@ local function microphones()
     for i = 0, list:size() - 1 do
       local one = list:get(i)
       local source = one:getClientAudioSource()
-      -- Not a call, nor "Hey Google", nor an app in the background that Android gives only silence.
+      -- Nor an app in the background, which Android gives only silence.
       local ok, silent = pcall(function() return one:isClientSilenced() end)
-      if source ~= 7 and source < 1000 and not (ok and silent == true) then n = n + 1 end
+      if APP_SOURCES[source] and not (ok and silent == true) then n = n + 1 end
     end
     return n
   end)
@@ -307,7 +313,9 @@ local function holdAndSwipeUp(find, seen, name)
     end
     if not item then failed('Recording did not start') break end
     local mute = sf.feedback.mute({ speech = true, sounds = true }, 4000)
-    if focusOn(item) then sf.commands.run('HOLD_SWIPE_UP_ON_ITEM') end
+    local there = focusOn(item)
+    note(there and 'touch' or 'no focus, no touch')
+    if there then sf.commands.run('HOLD_SWIPE_UP_ON_ITEM') end
     local was, steady, from, less = false, 0, uptime(), 0
     -- Recording after the finger has gone up is recording that has locked. Its end is SandFly's to tell;
     -- without that, it takes less than 1.4 seconds.
@@ -315,6 +323,7 @@ local function holdAndSwipeUp(find, seen, name)
       sf.sleep(70)
       local on = microphone()
       if on == nil then on = seen() end
+      if on and not was then note('microphone on') end
       was = was or on
       steady = on and steady + 1 or 0
       local took = uptime() - from
@@ -804,7 +813,7 @@ local function hidden(app, mode, package)
       return true
     end
     if app.ends then
-      say(rowEnd(package, false) and 'Cancelled' or 'Cancel button not found')
+      if rowEnd(package, false) then say('Cancelled') else failed('Cancel button not found') end
       return true
     end
     return false
@@ -823,11 +832,17 @@ local function hidden(app, mode, package)
       if becomes(false) then say('Sent') return true end
     end
   end
+  local f = box()
+  if on and app.press and not item and f and voiceButton(f) then
+    -- The button for a new recording is there and Send is not: something else has the microphone.
+    others = microphones() or 0
+    on = false
+    note('no Send, but the voice button. Shown: ' .. shown())
+  end
   if on and app.ends then
-    say(rowEnd(package, true) and 'Sent' or 'Send button not found')
+    if rowEnd(package, true) then say('Sent') else failed('Send button not found') end
     return true
   end
-  local f = box()
   local typed = f and f.text and f.text ~= '' and f.text ~= f.hint and not f.text:find('^Message') and not f.text:find('^Write') and not f.text:find('^Type')
   if on or typed then                             -- Send is where the microphone was
     if not app.across then failed('Send button not found') return true end
