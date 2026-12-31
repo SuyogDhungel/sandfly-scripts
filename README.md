@@ -14,6 +14,7 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 
 | Script | What it does |
 | --- | --- |
+| [Nepali Reader](suyog-nepali-reader.zip) | Reads Preeti, Kantipur, Sagarmatha, Himali, PCS Nepali, Kruti Dev and other old fonts as proper Nepali, and repairs jumbled Nepali from PDFs. The [Nepali Reader](https://github.com/SuyogDhungel/nepaliReader) add-on of NVDA, for SandFly. Works offline. |
 | [Shortcut swipes](suyog-shortcut-swipes.lua) | Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or buttons you name yourself, as the shortcut gestures of Jieshuo do. |
 | [Fancy text reader](suyog-fancy-text.lua) | Reads fancy letters, such as 𝐇𝐞𝐥𝐥𝐨 or ⓗⓔⓛⓛⓞ, as plain letters. Nepali, Hindi and emoji stay as they are. |
 | [Fast volume speech](suyog-volume.lua) | Speaks the media, SandFly and ring volume at every step, at once. |
@@ -36,6 +37,22 @@ The scripts work as soon as they are installed. Only the Gemini text reader need
 To save battery, the call scripts do nothing until Android tells them that a call starts, and no script runs while the screen is off. Fast volume speech asks Android for the volume about 6 times a second, and more often for 5 seconds after a change.
 
 These scripts ask for the Java permission, except the fancy text reader. SandFly has no other way for a script to see that a call is going on, to change its own volume setting, to play silence as an alarm sound, to take a picture of the screen, to see that an app is recording or to reach the fields that don't take text.
+
+## Nepali Reader
+
+Nepali mode is on once the script is installed. Open the SandFly menu and choose **Nepali Reader options**:
+
+- **Nepali mode**: on or off. Off, everything is read as without the script.
+- **Copy the item you were on, as Unicode Nepali**
+- **Convert copied text to Unicode Nepali**: copy Preeti text in any app, then choose this. The result is copied and read.
+- **Old Nepali fonts** (automatic, always, off) and **Usual old font**
+- **Copy a problem report**: the last 10 texts it changed, to send when something is read wrong. Read it before you send it.
+
+**Nepali mode on or off** and the two copy commands are also in the SandFly menu by themselves, and in **Commands** > **Scripts**, where you can give them a gesture.
+
+Unlike the NVDA add-on, it repairs the text the PDF app gives and does not open the PDF file, so very damaged PDFs are less exact. Tables and headings of PDFs are not added. Scanned PDFs have no text to read. This is the first version, not yet tried on many phones.
+
+License: GPL 2.0, as the add-on. The Nepali dictionary has its own license, in the zip.
 
 ## Shortcut swipes
 
