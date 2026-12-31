@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-instagram',
   name = 'Instagram gestures',
   author = 'Suyog Dhungel',
-  version = '12',
+  version = '13',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Record, send and cancel voice messages in Instagram chats with a swipe.',
@@ -311,9 +311,12 @@ local function fingerUp()
   -- lift, and then holds back every later touch of a script. If it is still waiting, tell it.
   pcall(function()
     local Monitor = java.import('io.github.aaron_gh.sandfly.screenreader.TouchInteractionMonitor')
-    for _ = 1, 15 do
-      if not Monitor:isFingerDown() then return end
-      sf.sleep(100)
+    for k = 1, 38 do
+      if not Monitor:isFingerDown() then
+        if k > 1 then note('his finger lifted') end
+        return
+      end
+      sf.sleep(40)
     end
     note('finger never lifted')
     local field = service():getClass():getClassLoader():loadClass('io.github.aaron_gh.sandfly.screenreader.TouchInteractionMonitor'):getDeclaredField('fingerDown')
@@ -356,9 +359,9 @@ local function wholeScreen(touch)
     ok, why = pcall(function() answer = touch() end)
     over = true
   end)
-  for _ = 1, 50 do
+  for _ = 1, 170 do
     if over then break end
-    sf.sleep(100)
+    sf.sleep(30)
   end
   if not over then note('touch never ended') end
   if ready then
@@ -493,10 +496,10 @@ local function ended(before, gone)
   for k = 1, 16 do
     sf.sleep(60)
     local on = microphone()
-    if before and on == false then return true end
+    if before and on == false then note('microphone off') return true end
     if k % 4 == 0 then
       forget()
-      if gone() then return true end
+      if gone() then note('its buttons are gone') return true end
       if on == nil and k >= 8 then return nil end
     end
   end
@@ -512,12 +515,103 @@ local WHATSAPP = {
 
 -- Jieshuo's { "the button", "swipe up" }: focus on the button, then SandFly's command Hold then
 -- swipe up on item. "find" gives the button, "seen" tells about recording when Android doesn't.
+-- Whether this phone lets a script make a touch in parts.
+local function canDrag()
+  return (pcall(function() java.new(java.import('android.graphics.Path')):moveTo(1, 1) end))
+end
+
+-- Holds a button only until the app records, pulls up at once, and lets go when the app shows that it has
+-- locked. SandFly's own "Hold then swipe up" holds for the long-press time and 0.3 s more, for every app;
+-- Telegram records after 0.15 s. The finger stays down between the parts of the touch, so each part can
+-- wait for what the app does. nil when this can't be done here, else whether it recorded and locked.
+local function dragWhenRecording(x, y, seen)
+  local up, bad, down, stroke, at = uptime(), nil, false, nil, y
+  local function part(toX, toY, time, more)
+    local path = java.new(java.import('android.graphics.Path'))
+    path:moveTo(at == y and not down and x or x + 1, at)
+    path:lineTo(toX, toY)
+    if stroke then stroke = stroke:continueStroke(path, 0, time, more)
+    else stroke = java.new(java.import('android.accessibilityservice.GestureDescription$StrokeDescription'), path, 0, time, more) end
+    local builder = java.new(java.import('android.accessibilityservice.GestureDescription$Builder'))
+    builder:addStroke(stroke)
+    if service():dispatchGesture(builder:build(), nil, nil) ~= true then error('touch refused', 0) end
+    down, at = more, toY
+  end
+  local d = sf.device.info().screen.density or 3
+  if d > 20 then d = d / 160 end
+  local far = math.min(math.floor(220 * d), y - 60)
+  if far < 80 * d then return nil end
+  if shell then shell.holding = uptime() + 4000 end
+  local on, locked = false, false
+  local ok, why = pcall(wholeScreen, function()
+    sf.sleep(350)                                 -- Android lets touches through to the app a moment later
+    note('finger down')
+    part(x + 1, y, 50, true)
+    up = uptime()
+    sf.sleep(150)
+    while uptime() - up < 700 do
+      if microphone() then on = true break end
+      sf.sleep(20)
+    end
+    note(on and 'microphone on, drag' or 'no microphone, drag')
+    part(x + 1, y - far, 250, true)
+    sf.sleep(300)
+    -- An app that was busy starting may have seen only the end of the drag: then pull on, not let go,
+    -- as letting go would send what there is.
+    for k = 1, 8 do
+      forget()
+      locked = seen() and true or false
+      if locked then break end
+      if k == 4 and at > 60 + 80 * d then
+        note('not locked yet, drag on')
+        part(x + 1, math.floor(at - 80 * d), 200, true)
+        sf.sleep(200)
+      end
+      sf.sleep(50)
+    end
+    note(locked and 'locked, finger up' or 'lock not seen, finger up')
+    part(x + 1, at - 1, 20, false)
+    sf.sleep(60)
+  end)
+  if not ok then note('own touch: ' .. tostring(why)) end
+  if down then pcall(part, x + 1, at - 1, 20, false) sf.sleep(60) end
+  if shell then shell.holding = uptime() + 500 end
+  if locked then return true, true end
+  -- The lock can't be seen in every app: it still records with the finger up.
+  local still = 0
+  for _ = 1, 6 do
+    sf.sleep(70)
+    local now = microphone()
+    if now == nil or not on then forget() now = seen() end
+    if now then on = true end
+    still = now and still + 1 or 0
+    if still >= 3 then return true, true end
+  end
+  return on, false
+end
+
+local function middle(item)
+  local b = item.bounds
+  return (b.left + b.right) // 2, (b.top + b.bottom) // 2
+end
+
 local function recorded() if try then try.recording = true end end
 local function holdAndSwipeUp(find, seen, name)
-  sf.speak(name, { interrupt = true, wait = true })
+  others = microphones() or 0                     -- this app isn't recording: its button is there
+  -- Spoken while the screen opens for the touch, so it isn't in the message and takes no time.
+  local first = find()
+  if first and canDrag() then
+    sf.speak(name, { interrupt = true })
+    local x, y = middle(first)
+    local on, locked = dragWhenRecording(x, y, seen)
+    if locked then recorded() return true end
+    if on then failed('It recorded but did not lock. A short message may have been sent') return true end
+    note('own touch did nothing, now SandFly\'s')
+  else
+    sf.speak(name, { interrupt = true, wait = true })
+  end
   local before = sf.screen.focused()
   local good
-  others = microphones() or 0                     -- this app isn't recording: its button is there
   fingerUp()
   for try = 1, 3 do
     if try > 1 then closeScreen() sf.sleep(300) end
@@ -577,6 +671,7 @@ end
 local function clickAway(item, gone, done)
   for _, way in ipairs({ function() return sf.screen.click(item) end, function() return press(item:refresh() or item, 150) end }) do
     local before = microphone()
+    note('press')
     pcall(way)
     if ended(before, gone) ~= false then say(done) return true end
   end
@@ -642,7 +737,19 @@ end
 -- Holds until the app really records, and goes on after the finger is lifted. "seen" is what to
 -- go by when Android doesn't tell. A touch that never came through is made again.
 local function holdUntilRecording(place, seen, ways)
-  sf.speak('Record', { interrupt = true, wait = true })
+  others = microphones() or 0
+  local fast = canDrag()
+  sf.speak('Record', { interrupt = true, wait = not fast })
+  if fast then
+    local x, y = place(1)
+    if not x then return nil end
+    local on, locked = dragWhenRecording(x, y, seen)
+    if locked then recorded() return true, x end
+    if on then
+      failed('It recorded but did not lock. A short message may have been sent')
+      return false
+    end
+  end
   for n, way in ipairs(ways) do
     local x, y = place(n)
     if not x then return nil end                  -- something else has opened, such as a question
@@ -670,11 +777,6 @@ local function holdUntilRecording(place, seen, ways)
   end
   failed('Recording did not start')
   return false
-end
-
-local function middle(item)
-  local b = item.bounds
-  return (b.left + b.right) // 2, (b.top + b.bottom) // 2
 end
 
 -- What Telegram draws itself while a recording is locked, "Send" and "Cancel", are texts without a
@@ -707,8 +809,10 @@ end
 -- Telegram's Send and Cancel while a recording is locked. Its button for a new recording is hidden
 -- then; if that is shown as well, one of them is left over, and the microphone decides.
 local function locked()
-  local send, cancel = drawn('Send'), drawn('Cancel')
-  if not send or not cancel then return nil end
+  local send, cancel = drawn('Send')
+  if not send then return nil end
+  cancel = drawn('Cancel')
+  if not cancel then return nil end
   local _, button = look({ named('Record voice message'), named('Record video message') })
   if button and (send.visible == false or microphone() == false) then return nil end
   return send, cancel
@@ -728,6 +832,7 @@ local function telegram(mode)
     local item = mode == 'cancel' and cancel or send
     for _ = 1, 2 do
       local before = microphone()
+      note('press')
       press(item, 100)
       if ended(before, over) ~= false then say(mode == 'cancel' and 'Cancelled' or 'Sent') return true end
       forget()
@@ -934,6 +1039,7 @@ local function pressToRecord(f)
   sf.sleep(150)
   others = microphones() or 0
   for _, way in ipairs({ function() return sf.screen.click(item) end, function() return press(item:refresh() or item) end }) do
+    note('press')
     pcall(way)
     local ok = becomes(true)
     if not ok then
@@ -941,7 +1047,7 @@ local function pressToRecord(f)
       forget()
       ok = look({ CANCEL, named('Delete'), named('Discard'), SEND }) and true or false
     end
-    if ok then recorded() return true end
+    if ok then note('recording') recorded() return true end
   end
   return false, item
 end
@@ -1083,6 +1189,7 @@ local function writeDown(package, mode, done)
   local t = try
   try = nil
   if not t then return end
+  t.took = uptime() - t.at
   pcall(function()
     if t.failed or done == false then
       local f = box()
@@ -1096,7 +1203,7 @@ local function writeDown(package, mode, done)
     local on = microphones()
     -- What the phone tells, not what this tool hoped for.
     local line = (t.failed or done == false) and 'FAILED ' or t.unsure and 'UNSURE ' or t.sent and t.sent:upper() .. ' ' or mode == 'record' and ((t.recording or on and on > 0) and 'RECORDING ' or 'UNSURE ') or 'ok '
-    line = line .. package .. ' ' .. version .. ', ' .. mode .. ': ' .. table.concat(t, '; ')
+    line = line .. package .. ' ' .. version .. ', ' .. mode .. ', took ' .. t.took .. ' ms: ' .. table.concat(t, '; ')
     if #line > 1200 then line = line:sub(1, (utf8.offset(line, 0, 1200) or 1200) - 1) end
     pcall(function() if t.failed or t.unsure or done == false then sf.log.warn('voice', line) else sf.log.info('voice', line) end end)
     if shell and shell.log then shell.log('voice', line) end
