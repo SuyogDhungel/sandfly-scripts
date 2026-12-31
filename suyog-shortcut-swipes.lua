@@ -31,6 +31,40 @@ local function prefs()
   return a
 end
 
+-- What the last update replaced, for Undo. It holds a whole setup and a whole receiver, so it has a
+-- file of preferences of its own: a script's storage takes 512 KB, and with this in it an update
+-- stopped with "Storage is full" on 31 December.
+local function drawer() return context():getSharedPreferences('my_sandfly_undo', 0) end
+local function keepUndo(record)
+  local ok, why = pcall(function()
+    if not record then drawer():edit():remove('undo'):commit() return end
+    local text = json.encode(record):gsub('[\194-\244][\128-\191]*', function(c)
+      local n = utf8.codepoint(c)
+      if n < 65536 then return ('\\u%04x'):format(n) end
+      n = n - 65536
+      return ('\\u%04x\\u%04x'):format(0xd800 + (n >> 10), 0xdc00 + (n & 1023))
+    end)
+    drawer():edit():putString('undo', text):commit()
+  end)
+  if not ok then sf.log.warn('undo', 'not kept: ' .. tostring(why)) end
+  return ok
+end
+local function lastUndo()
+  local ok, u = pcall(function() local x = drawer():getString('undo', '') return x and x ~= '' and json.decode(x) or nil end)
+  return ok and u or nil
+end
+pcall(function()                                  -- the one that was in the storage until now
+  local old = sf.storage.get('undo')
+  if old and keepUndo(old) then sf.storage.remove('undo') end
+end)
+-- Keeps what must be kept. When the storage is full, the logs make room.
+local function keepSafe(key, value)
+  if pcall(sf.storage.set, key, value) then return end
+  for _, k in ipairs({ 'undo', 'activity', 'focuslog', 'gesturelog', 'voicelog', 'errors' }) do pcall(sf.storage.remove, k) end
+  sf.log.warn('storage', 'was full: the logs were emptied to keep ' .. key)
+  sf.storage.set(key, value)
+end
+
 function shell.money(pkg)
   pkg = tostring(pkg):lower()
   for _, w in ipairs({ 'bank', 'wallet', 'esewa', 'khalti', 'imepay', 'ime.pay', 'globalime', 'connectips', 'fonepay', 'payment', '%.pay', 'paisa',

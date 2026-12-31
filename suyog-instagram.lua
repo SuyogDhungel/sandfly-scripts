@@ -2,13 +2,16 @@ local manifest = {
   id = 'suyog-instagram',
   name = 'Instagram gestures',
   author = 'Suyog Dhungel',
-  version = '13',
+  version = '14',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Record, send and cancel voice messages in Instagram chats with a swipe.',
   homepage = 'https://github.com/SuyogDhungel/sandfly-scripts',
   apps = { 'com.instagram.android' },
   permissions = { 'screen', 'actions', 'speech', 'input', 'java' },
+  settings = {
+    { key = 'buzz', type = 'switch', title = 'Vibrate when recording has started', default = true },
+  },
   commands = {
     { id = 'swipeDownThenLeft', title = 'Instagram play or pause reel', gesture = 'swipeDownThenLeft' },
     { id = 'swipeLeftThenRight', title = 'Record or send a voice message', gesture = 'swipeLeftThenRight' },
@@ -515,6 +518,23 @@ local WHATSAPP = {
 
 -- Jieshuo's { "the button", "swipe up" }: focus on the button, then SandFly's command Hold then
 -- swipe up on item. "find" gives the button, "seen" tells about recording when Android doesn't.
+-- One short vibration: it is recording now, and goes on by itself. A sound or a word would be in the message.
+-- Not sf.vibrate, which is silent when SandFly's own vibration is off, as his is. It counts as an alarm,
+-- as the phone's setting for touch feedback can be off too.
+local function buzz()
+  if not try or try.buzzed then return end
+  try.buzzed = true
+  local ok, on = pcall(function() return sf.settings.get('buzz') end)      -- a setting of the public scripts
+  if ok and on == false then return end
+  ok, on = pcall(function()
+    local vibrator = java.import('android.app.ActivityThread'):currentApplication():getSystemService('vibrator')
+    local effect = java.import('android.os.VibrationEffect'):createOneShot(80, 255)
+    if not pcall(function() vibrator:vibrate(effect, java.import('android.os.VibrationAttributes'):createForUsage(17)) end) then vibrator:vibrate(effect) end
+  end)
+  note(ok and 'vibrated' or 'no vibration: ' .. tostring(on))
+end
+local function recorded() if try then try.recording = true end buzz() end
+
 -- Whether this phone lets a script make a touch in parts.
 local function canDrag()
   return (pcall(function() java.new(java.import('android.graphics.Path')):moveTo(1, 1) end))
@@ -561,7 +581,7 @@ local function dragWhenRecording(x, y, seen)
     for k = 1, 8 do
       forget()
       locked = seen() and true or false
-      if locked then break end
+      if locked then buzz() break end
       if k == 4 and at > 60 + 80 * d then
         note('not locked yet, drag on')
         part(x + 1, math.floor(at - 80 * d), 200, true)
@@ -595,7 +615,6 @@ local function middle(item)
   return (b.left + b.right) // 2, (b.top + b.bottom) // 2
 end
 
-local function recorded() if try then try.recording = true end end
 local function holdAndSwipeUp(find, seen, name)
   others = microphones() or 0                     -- this app isn't recording: its button is there
   -- Spoken while the screen opens for the touch, so it isn't in the message and takes no time.
@@ -731,7 +750,10 @@ local function messenger(mode)
   -- It records at once, so what is being said would be in the message.
   sf.speak('Record', { interrupt = true, wait = true })
   sf.sleep(200)
-  return sf.screen.click(item:refresh() or item)
+  others = microphones() or 0
+  local done = sf.screen.click(item:refresh() or item)
+  if becomes(true) then recorded() end
+  return done
 end
 
 -- Holds until the app really records, and goes on after the finger is lifted. "seen" is what to

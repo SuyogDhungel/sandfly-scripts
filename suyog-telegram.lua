@@ -2,13 +2,16 @@ local manifest = {
   id = 'suyog-telegram',
   name = 'Telegram gestures',
   author = 'Suyog Dhungel',
-  version = '13',
+  version = '14',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Voice messages, reply, forward, edit, save and more with swipes in Telegram, Telegraph, Nekogram, OctoGram and other apps like them.',
   homepage = 'https://github.com/SuyogDhungel/sandfly-scripts',
   apps = { 'org.telegram.messenger', 'org.telegram.messenger.web', 'org.telegram.messenger.beta', 'org.telegram.plus', 'ir.ilmili.telegraph', 'tw.nekomimi.nekogram', 'tw.nekomimi.nekogram.beta', 'nekox.messenger', 'xyz.nextalone.nagram', 'it.octogram.android', 'com.exteragram.messenger', 'com.radolyn.ayugram', 'uz.unnarsx.cherrygram', 'it.owlgram.android', 'org.forkgram.messenger', 'it.belloworld.mercurygram', 'cc.sukazyo.nukogram', 'org.vidogram.messenger' },
   permissions = { 'screen', 'actions', 'speech', 'input', 'java' },
+  settings = {
+    { key = 'buzz', type = 'switch', title = 'Vibrate when recording has started', default = true },
+  },
   commands = {
     { id = 'swipeLeftThenUp', title = 'Save', gesture = 'swipeLeftThenUp' },
     { id = 'swipeLeftThenDown', title = 'Delete (you confirm)', gesture = 'swipeLeftThenDown' },
@@ -36,8 +39,9 @@ local manifest = {
 local MAPS = {
   ['org.telegram.messenger'] = { ['swipeLeftThenUp'] = 'DO:tm-save', ['swipeLeftThenDown'] = 'DO:tm-delete', ['swipeRightThenDown'] = 'SHOW_CUSTOM_ACTIONS', ['swipeRightThenLeft'] = 'RUN:voice-message.cancel', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['swipeDownThenLeft'] = 'DO:tm-play', ['swipeRightThenUp'] = 'DO:tm-copy', ['swipeDownThenRight'] = 'DO:tm-edit', ['swipeUpThenLeft'] = 'DO:tm-forward', ['swipeUpThenRight'] = 'DO:tm-reply' },
   ['ir.ilmili.telegraph'] = { ['swipeRightThenLeft'] = 'RUN:voice-message.cancel', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['twoFingerDoubleTap'] = 'DO:tg-video', ['threeFingerSwipeUp'] = 'DO:tg-more', ['threeFingerSwipeDown'] = 'COPY', ['threeFingerSwipeLeft'] = 'DO:tg-delchat', ['threeFingerSwipeRight'] = 'DO:tg-clear', ['fourFingerSwipeUp'] = 'DO:tg-pin', ['fourFingerSwipeDown'] = 'DO:tg-copy', ['fourFingerSwipeLeft'] = 'DO:tg-speed', ['twoFingerDoubleTapAndHold'] = 'DO:tg-call' },
+  ['it.octogram.android'] = { ['swipeLeftThenUp'] = 'DO:tm-save', ['swipeLeftThenDown'] = 'DO:tm-delete', ['swipeRightThenDown'] = 'SHOW_CUSTOM_ACTIONS', ['swipeRightThenLeft'] = 'RUN:voice-message.cancel', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['swipeDownThenLeft'] = 'DO:tm-play', ['swipeRightThenUp'] = 'DO:tm-copy', ['swipeDownThenRight'] = 'DO:tm-edit', ['swipeUpThenLeft'] = 'DO:tm-forward', ['swipeUpThenRight'] = 'DO:tm-reply', ['twoFingerDoubleTap'] = 'DO:tg-video', ['threeFingerSwipeUp'] = 'DO:tg-more', ['threeFingerSwipeDown'] = 'COPY', ['fourFingerSwipeUp'] = 'DO:tg-pin', ['fourFingerSwipeDown'] = 'DO:tg-copy', ['fourFingerSwipeLeft'] = 'DO:tg-speed', ['twoFingerDoubleTapAndHold'] = 'DO:tg-call' },
 }
-local SAME = { ['org.telegram.messenger'] = 'org.telegram.messenger', ['org.telegram.messenger.web'] = 'org.telegram.messenger', ['org.telegram.messenger.beta'] = 'org.telegram.messenger', ['org.telegram.plus'] = 'org.telegram.messenger', ['ir.ilmili.telegraph'] = 'ir.ilmili.telegraph', ['tw.nekomimi.nekogram'] = 'org.telegram.messenger', ['tw.nekomimi.nekogram.beta'] = 'org.telegram.messenger', ['nekox.messenger'] = 'org.telegram.messenger', ['xyz.nextalone.nagram'] = 'org.telegram.messenger', ['it.octogram.android'] = 'org.telegram.messenger', ['com.exteragram.messenger'] = 'org.telegram.messenger', ['com.radolyn.ayugram'] = 'org.telegram.messenger', ['uz.unnarsx.cherrygram'] = 'org.telegram.messenger', ['it.owlgram.android'] = 'org.telegram.messenger', ['org.forkgram.messenger'] = 'org.telegram.messenger', ['it.belloworld.mercurygram'] = 'org.telegram.messenger', ['cc.sukazyo.nukogram'] = 'org.telegram.messenger', ['org.vidogram.messenger'] = 'org.telegram.messenger' }
+local SAME = { ['org.telegram.messenger'] = 'org.telegram.messenger', ['org.telegram.messenger.web'] = 'org.telegram.messenger', ['org.telegram.messenger.beta'] = 'org.telegram.messenger', ['org.telegram.plus'] = 'org.telegram.messenger', ['ir.ilmili.telegraph'] = 'ir.ilmili.telegraph', ['tw.nekomimi.nekogram'] = 'org.telegram.messenger', ['tw.nekomimi.nekogram.beta'] = 'org.telegram.messenger', ['nekox.messenger'] = 'org.telegram.messenger', ['xyz.nextalone.nagram'] = 'org.telegram.messenger', ['it.octogram.android'] = 'it.octogram.android', ['com.exteragram.messenger'] = 'org.telegram.messenger', ['com.radolyn.ayugram'] = 'org.telegram.messenger', ['uz.unnarsx.cherrygram'] = 'org.telegram.messenger', ['it.owlgram.android'] = 'org.telegram.messenger', ['org.forkgram.messenger'] = 'org.telegram.messenger', ['it.belloworld.mercurygram'] = 'org.telegram.messenger', ['cc.sukazyo.nukogram'] = 'org.telegram.messenger', ['org.vidogram.messenger'] = 'org.telegram.messenger' }
 -- The steps of each action: what to look for on the screen and what to press.
 local ACTIONS = {
   ['tm-save'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'editing' } } }, { ['type'] = 'command', ['command'] = 'CLEAR_TEXT' }, { ['type'] = 'else' }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
@@ -546,6 +550,23 @@ local WHATSAPP = {
 
 -- Jieshuo's { "the button", "swipe up" }: focus on the button, then SandFly's command Hold then
 -- swipe up on item. "find" gives the button, "seen" tells about recording when Android doesn't.
+-- One short vibration: it is recording now, and goes on by itself. A sound or a word would be in the message.
+-- Not sf.vibrate, which is silent when SandFly's own vibration is off, as his is. It counts as an alarm,
+-- as the phone's setting for touch feedback can be off too.
+local function buzz()
+  if not try or try.buzzed then return end
+  try.buzzed = true
+  local ok, on = pcall(function() return sf.settings.get('buzz') end)      -- a setting of the public scripts
+  if ok and on == false then return end
+  ok, on = pcall(function()
+    local vibrator = java.import('android.app.ActivityThread'):currentApplication():getSystemService('vibrator')
+    local effect = java.import('android.os.VibrationEffect'):createOneShot(80, 255)
+    if not pcall(function() vibrator:vibrate(effect, java.import('android.os.VibrationAttributes'):createForUsage(17)) end) then vibrator:vibrate(effect) end
+  end)
+  note(ok and 'vibrated' or 'no vibration: ' .. tostring(on))
+end
+local function recorded() if try then try.recording = true end buzz() end
+
 -- Whether this phone lets a script make a touch in parts.
 local function canDrag()
   return (pcall(function() java.new(java.import('android.graphics.Path')):moveTo(1, 1) end))
@@ -592,7 +613,7 @@ local function dragWhenRecording(x, y, seen)
     for k = 1, 8 do
       forget()
       locked = seen() and true or false
-      if locked then break end
+      if locked then buzz() break end
       if k == 4 and at > 60 + 80 * d then
         note('not locked yet, drag on')
         part(x + 1, math.floor(at - 80 * d), 200, true)
@@ -626,7 +647,6 @@ local function middle(item)
   return (b.left + b.right) // 2, (b.top + b.bottom) // 2
 end
 
-local function recorded() if try then try.recording = true end end
 local function holdAndSwipeUp(find, seen, name)
   others = microphones() or 0                     -- this app isn't recording: its button is there
   -- Spoken while the screen opens for the touch, so it isn't in the message and takes no time.
@@ -762,7 +782,10 @@ local function messenger(mode)
   -- It records at once, so what is being said would be in the message.
   sf.speak('Record', { interrupt = true, wait = true })
   sf.sleep(200)
-  return sf.screen.click(item:refresh() or item)
+  others = microphones() or 0
+  local done = sf.screen.click(item:refresh() or item)
+  if becomes(true) then recorded() end
+  return done
 end
 
 -- Holds until the app really records, and goes on after the finger is lifted. "seen" is what to

@@ -30,6 +30,8 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 
 The scripts work as soon as they are installed. Only the Gemini text reader needs a key, which it asks for the first time.
 
+In the chat scripts the phone vibrates once when a voice message is really being recorded. To turn that off, open the script's page, then **Settings**.
+
 **Fast volume speech** turns off SandFly's own volume speech, which waits for the last press. Before you remove or turn off the script, run its command **Give volume speech back to SandFly**. Otherwise, set **Volume keys** > **Volume change feedback** back to **Speech** yourself.
 
 **Call media volume** holds SandFly's own volume one step below its loudest during a call, so that every press can be noticed, and puts it back after the call. Holding two fingers still for 5 seconds starts turning SandFly off, so lift them between presses, or use one finger.
