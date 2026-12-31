@@ -145,3 +145,11 @@ For [Advanced Braille Keyboard](https://play.google.com/store/apps/details?id=ab
 ## Add a script
 
 Put one `.lua` or `.zip` file per script in this folder, not in a subfolder. Raise `version` in its manifest for each change, and keep its `id` and file name the same. The [scripting guide](https://github.com/aaron-gh/SandFly/blob/master/docs/scripting.md) describes the format.
+
+## When something does not work
+
+1. Do the gesture that fails, two or three times.
+2. In SandFly settings, open **Scripts**, then the script, then **Log**, and choose **Copy log**.
+3. Paste it where you report the problem.
+
+For voice messages, the log has the app, its version, each step and, after a failure, the buttons beside the message box. It has no messages and no names of people.

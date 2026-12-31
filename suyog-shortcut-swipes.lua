@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-shortcut-swipes',
   name = 'Shortcut swipes',
   author = 'Suyog Dhungel',
-  version = '2',
+  version = '3',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or any buttons you name, as the shortcut gestures of Jieshuo do.',
@@ -134,7 +134,11 @@ local function mode()
   return ok and m or 0
 end
 
-local function log(what) if shell.log then shell.log('shortcut', what) end end
+-- Also in the log of this script, with the app. Only what was pressed for: no names from the screen.
+local function log(what)
+  if shell.log then shell.log('shortcut', what) end
+  pcall(function() local a = sf.app() sf.log.info('shortcut', a and a.package or '?', what) end)
+end
 
 local function trim(t) return (tostring(t):gsub('^%s+', ''):gsub('%s+$', '')) end
 
@@ -252,6 +256,7 @@ local function call(way, m)
     end
     return true
   end
+  log('call ' .. way .. ': no button, audio mode ' .. m)
   -- A phone call, with no button on the screen: through Android, as Jieshuo does.
   if m == 1 or (m == 2 and way == 'up') then
     log('phone call ' .. way)

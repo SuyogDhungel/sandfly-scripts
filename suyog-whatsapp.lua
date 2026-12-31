@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-whatsapp',
   name = 'WhatsApp gestures',
   author = 'Suyog Dhungel',
-  version = '8',
+  version = '9',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Record, send and cancel voice messages, answer and end calls in WhatsApp with a swipe.',
@@ -42,14 +42,18 @@ local function uptime()
   return ok and t or os.time() * 1000
 end
 
+-- What one gesture did, step by step with its time, for the log of this script and the report.
+local try
 -- Says what went wrong and has it written down for the gesture report.
 local function failed(text)
+  if try then try.failed = true try[#try + 1] = uptime() - try.at .. ' ' .. text end
   if shell and shell.report then shell.report(text) end
   sf.speak(text)
 end
 
 -- What the last tries did, for the focus report. No names of people or texts.
 local function note(text)
+  if try and #try < 40 then try[#try + 1] = uptime() - try.at .. ' ' .. text end
   if not shell then return end
   shell.keyboard = shell.keyboard or {}
   table.insert(shell.keyboard, uptime() % 1000000 .. ' voice ' .. text)
@@ -239,6 +243,7 @@ end
 -- When a recording was last sent or cancelled here.
 local stopped = -1e9
 local function say(text)
+  note('said ' .. text)
   if text == 'Sent' or text == 'Cancelled' then stopped = uptime() end
   sf.speak(text, { interrupt = true })
 end
@@ -659,6 +664,7 @@ local function pressToRecord(f)
     end
   end
   if not item then return nil end
+  note('button ' .. tostring(item.contentDescription or item.id or item.className):sub(1, 60))
   sf.speak('Record', { interrupt = true, wait = true })
   sf.sleep(150)
   for _, way in ipairs({ function() return sf.screen.click(item) end, function() return press(item:refresh() or item) end }) do
@@ -780,10 +786,9 @@ local function hidden(app, mode, package)
     local done = pressToRecord(f)
     if done then return true end
     if done == false then failed('Recording did not start') return true end
-    note('row: ' .. rowNames(f))
+    note('no button by name')
     if not place(app, package) then
-      if shell and shell.report then shell.report('no voice button. Row: ' .. rowNames(f)) end
-      sf.speak('Voice message button not found')
+      failed('Voice message button not found')
       return true
     end
   end
@@ -793,6 +798,34 @@ local function hidden(app, mode, package)
     if good and x or good == false then all[name] = good and x or nil sf.storage.set('voice.x2', all) end
   end
   return true
+end
+
+-- One line for each gesture, by app: in the log of this script, which "Copy log" on its page copies, in
+-- the last 15 minutes, and the last five of each app in the gesture report. After a failure also the
+-- names of the buttons beside the message box. No messages and no names of people.
+local function writeDown(package, mode, done)
+  local t = try
+  try = nil
+  if not t or done == false and mode == 'cancel' then return end
+  pcall(function()
+    if t.failed or done == false then
+      local f = box()
+      t[#t + 1] = f and 'row: ' .. rowNames(f) or 'no message box'
+    end
+    local version = '?'
+    pcall(function() version = tostring(java.import('android.app.ActivityThread'):currentApplication():getPackageManager():getPackageInfo(package, 0).versionName) end)
+    local line = (t.failed or done == false) and 'FAILED ' or 'ok '
+    line = line .. package .. ' ' .. version .. ', ' .. mode .. ': ' .. table.concat(t, '; ')
+    if #line > 1200 then line = line:sub(1, (utf8.offset(line, 0, 1200) or 1200) - 1) end
+    pcall(function() if t.failed or done == false then sf.log.warn('voice', line) else sf.log.info('voice', line) end end)
+    if shell and shell.log then shell.log('voice', line) end
+    local all = sf.storage.get('voicelog', {})
+    local list = all[package] or {}
+    list[#list + 1] = os.date('%d %b %H:%M ') .. line
+    while #list > 5 do table.remove(list, 1) end
+    all[package] = list
+    sf.storage.set('voicelog', all)
+  end)
 end
 
 local busy, last = false, -1e9
@@ -806,6 +839,7 @@ function M.run(mode)
     or M.telegram(package) and telegram
   if not kind then return false end
   busy = uptime()
+  try = { at = busy }
   others = 0
   -- Buttons drawn by the app itself, as Telegram's Send and Cancel, stay in what Android remembers
   -- of the screen after they have gone. Forget it, so that this looks at the real screen.
@@ -828,6 +862,8 @@ function M.run(mode)
   if mode == 'cancel' and ok and done ~= false then stopped = uptime() end
   busy = false
   note('done ' .. tostring(done) .. ', microphones ' .. tostring(microphones()))
+  if not ok then note('error ' .. tostring(done)) if try then try.failed = true end end
+  writeDown(package, mode, ok and done)
   if not ok then sf.log.warn('voice-message', tostring(done)) sf.playSound('end') return true end
   if done == false then return false end
   last = uptime()
