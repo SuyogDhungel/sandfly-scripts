@@ -17,7 +17,7 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 | [Nepali Reader](suyog-nepali-reader.zip) | Reads Preeti, Kantipur, Sagarmatha, Himali, PCS Nepali, Kruti Dev and other old fonts as proper Nepali, and repairs jumbled Nepali from PDFs. The [Nepali Reader](https://github.com/SuyogDhungel/nepaliReader) add-on of NVDA, for SandFly. Works offline. |
 | [Shortcut swipes](suyog-shortcut-swipes.lua) | Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or buttons you name yourself, as the shortcut gestures of Jieshuo do. |
 | [Fancy text reader](suyog-fancy-text.lua) | Reads fancy letters, such as 𝐇𝐞𝐥𝐥𝐨 or ⓗⓔⓛⓛⓞ, as plain letters. Nepali, Hindi and emoji stay as they are. |
-| [Fast volume speech](suyog-volume.lua) | Speaks the media, SandFly and ring volume at every step, at once. |
+| [Fast volume speech](suyog-volume.lua) | Speaks the media, SandFly, ring and call volume at every step, at once. |
 | [Call media volume](suyog-call-volume.lua) | During a call, keep one or two fingers on the screen and press a volume key to change the media volume. |
 | [Call audio fix](suyog-call-audio.lua) | Keeps SandFly on the loudspeaker while a WhatsApp or Messenger call rings with the phone on vibrate. It answers nothing and changes no volume. |
 | [Gemini text reader](suyog-gemini-text.lua) | Reads the text in a picture or on the screen with Google Gemini and your own free key. Good with Nepali, Hindi, English and mixed text. |

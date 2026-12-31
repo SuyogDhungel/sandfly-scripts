@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-call-volume',
   name = 'Call media volume',
   author = 'Suyog Dhungel',
-  version = '2',
+  version = '3',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'During a call, keep one or two fingers on the screen and press a volume key to change the media volume. Without a finger, the keys change the call volume as usual.',
@@ -22,6 +22,13 @@ end
 local function look(stream)
   local ok, v = pcall(sf.device.volume, stream)
   return ok and v or nil
+end
+
+-- Whether a finger is on the screen; nil when SandFly doesn't tell. With a finger, its volume keys change its
+-- own volume, without one the call's. They also change its own while it is speaking, if so set.
+local function touching()
+  local ok, down = pcall(function() return java.import('io.github.aaron_gh.sandfly.screenreader.TouchInteractionMonitor'):isFingerDown() end)
+  if ok then return down end
 end
 
 -- Whether the script Fast volume speech is running, which speaks the media volume itself.
@@ -48,9 +55,21 @@ local function duringCall()
   if not v then return end
   local own, keep = v.level, inside(v)
   if keep ~= own then move(keep) end
+  local held
   while inCall() do
+    -- A finger lifted just after the press still counts.
+    local down = touching()
+    local free = down == false and held ~= true
+    held = down
     v = look('accessibility')
-    if v and v.level ~= keep then
+    if v and v.level ~= keep and free then
+      -- Without a finger it is SandFly's own volume that was meant: it stays.
+      own, keep = v.level, inside(v)
+      if keep ~= own then
+        move(keep)
+        if spokenElsewhere() then sf.speak('SandFly ' .. (own > keep and 100 or 0), { interrupt = true }) end
+      end
+    elseif v and v.level ~= keep then
       local up = v.level > keep
       sf.device.setVolume('accessibility', keep)
       local m = look('media')
