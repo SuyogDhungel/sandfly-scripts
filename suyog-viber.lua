@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-viber',
   name = 'Viber gestures',
   author = 'Suyog Dhungel',
-  version = '9',
+  version = '10',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Record, send and cancel voice messages in Viber with a swipe, though its button can\'t be focused.',
@@ -68,8 +68,11 @@ local function microphones()
     local n = 0
     local list = java.import('android.app.ActivityThread'):currentApplication():getSystemService('audio'):getActiveRecordingConfigurations()
     for i = 0, list:size() - 1 do
-      local source = list:get(i):getClientAudioSource()
-      if source ~= 7 and source < 1000 then n = n + 1 end       -- not a call, nor "Hey Google"
+      local one = list:get(i)
+      local source = one:getClientAudioSource()
+      -- Not a call, nor "Hey Google", nor an app in the background that Android gives only silence.
+      local ok, silent = pcall(function() return one:isClientSilenced() end)
+      if source ~= 7 and source < 1000 and not (ok and silent == true) then n = n + 1 end
     end
     return n
   end)
@@ -224,7 +227,7 @@ local function slideFrom(x, y, hold, far)
   return wholeScreen(function() return sf.touch.gesture({ { points = points, duration = hold + slide + stay } }) end)
 end
 -- SandFly's own touch in the middle of an item, over the whole screen.
-local function press(item)
+local function press(item, wait)
   local sent
   local ok = pcall(function()
     local b = item.bounds
@@ -236,7 +239,7 @@ local function press(item)
       sf.sleep(50)
     end
   end)
-  if ok and sent then sf.sleep(500) return true end
+  if ok and sent then sf.sleep(wait or 500) return true end
   return wholeScreen(function() return item:tap() end)
 end
 
@@ -244,6 +247,7 @@ end
 local stopped = -1e9
 local function say(text)
   note('said ' .. text)
+  if try then try.sent = text end
   if text == 'Sent' or text == 'Cancelled' then stopped = uptime() end
   sf.speak(text, { interrupt = true })
 end
@@ -253,11 +257,13 @@ end
 local function focusOn(item)
   for _ = 1, 4 do
     item:focus()
-    sf.sleep(150)
-    local f = sf.screen.focused()
-    local a, b = f and f.bounds, item.bounds
-    if not a or not b or a.left == b.left and a.top == b.top and a.right == b.right and a.bottom == b.bottom then return true end
-    sf.sleep(100)
+    for k = 1, 5 do
+      sf.sleep(50)
+      local f = sf.screen.focused()
+      local a, b = f and f.bounds, item.bounds
+      if a and b and a.left == b.left and a.top == b.top and a.right == b.right and a.bottom == b.bottom then return true end
+      if not b or not a and k >= 3 then return true end
+    end
   end
   note('focus did not arrive')
   return false
@@ -266,12 +272,12 @@ end
 -- Waits until the microphone is on or off. nil when Android doesn't tell.
 local function becomes(want)
   local same = 0
-  for _ = 1, 8 do
-    sf.sleep(120)
+  for _ = 1, 16 do
+    sf.sleep(60)
     local on = microphone()
     if on == nil then return nil end
     same = on == want and same + 1 or 0
-    if same >= 2 then return true end
+    if same >= (want and 3 or 1) then return true end
   end
   return false
 end
@@ -288,7 +294,8 @@ local WHATSAPP = {
 local function holdAndSwipeUp(find, seen, name)
   sf.speak(name, { interrupt = true, wait = true })
   local before = sf.screen.focused()
-  local good
+  local good, ended
+  local started = others
   fingerUp()
   for try = 1, 3 do
     if try > 1 then closeScreen() sf.sleep(300) end
@@ -296,24 +303,33 @@ local function holdAndSwipeUp(find, seen, name)
     for _ = 1, 6 do                                 -- it comes back a moment after the last recording
       item = find()
       if item then break end
-      sf.sleep(200)
+      sf.sleep(100)
     end
     if not item then failed('Recording did not start') break end
     local mute = sf.feedback.mute({ speech = true, sounds = true }, 4000)
     if focusOn(item) then sf.commands.run('HOLD_SWIPE_UP_ON_ITEM') end
-    local was, steady = false, 0
-    -- The touch takes about 1.6 seconds. Recording after that is recording that has locked.
-    for i = 1, 24 do
-      sf.sleep(120)
+    local was, steady, from, less = false, 0, uptime(), 0
+    -- Recording after the finger has gone up is recording that has locked. Its end is SandFly's to tell;
+    -- without that, it takes less than 1.4 seconds.
+    for _ = 1, 40 do
+      sf.sleep(70)
       local on = microphone()
       if on == nil then on = seen() end
       was = was or on
       steady = on and steady + 1 or 0
-      if i >= 15 and steady >= 3 then good = true break end
-      if i >= 18 and was and not on then break end
+      local took = uptime() - from
+      local fine, running = pcall(function() return java.import('io.github.aaron_gh.sandfly.screenreader.macros.PassThroughTouch'):isRunning() end)
+      local up = took >= 1500 or took >= 800 and fine and running == false
+      if up and steady >= 3 then good = true break end
+      -- It was recording already, unseen: the touch on its button has sent that.
+      less = started > 0 and (microphones() or started) < started and less + 1 or 0
+      if up and not on and less >= 3 then ended = true break end
+      if up and was and not on then break end
+      if took > 2300 then break end
     end
     pcall(function() mute.release() end)
     note(name .. ', try ' .. try .. ', recorded ' .. tostring(was) .. ', locked ' .. tostring(good))
+    if ended then note('another recording ended') sf.speak('Recording ended') break end
     if good then break end
     if was then failed('It recorded but did not lock. A short message may have been sent') break end
     if try == 3 then failed('Recording did not start') end
@@ -325,7 +341,7 @@ local function holdAndSwipeUp(find, seen, name)
       if not back then return end
       local mute = sf.feedback.mute({ speech = true, sounds = true }, 1000)
       back:focus()
-      sf.sleep(100)
+      sf.sleep(60)
       mute.release()
     end)
   end
@@ -350,6 +366,10 @@ local function whatsapp(mode)
       return item, n
     end
     local on = microphone()
+    if on then
+      local _, now = look({ SEND }, 'contentDescription')
+      if now then return clickUntil(now, false, 'Sent') end
+    end
     local item, n = button()
     if item and n == 1 then
       focusOn(item)
@@ -434,27 +454,58 @@ local function middle(item)
   return (b.left + b.right) // 2, (b.top + b.bottom) // 2
 end
 
+-- What Telegram draws itself while a recording is locked, "Send" and "Cancel", are texts without a
+-- description in the lower half of the screen. Android can call them not visible, so that isn't asked.
+local function drawn(name)
+  local half, best = (sf.device.info().screen.height or 0) // 2, nil
+  for _, i in ipairs(sf.screen.findAll({ matches = '^' .. name .. '$' }, 20)) do
+    if not i.contentDescription and (i.text or ''):lower() == name:lower() and i.bounds and i.bounds.bottom > half
+      and not i.editable and (not best or i.bounds.top > best.bounds.top) then best = i end
+  end
+  return best
+end
+
+local function forget() pcall(function() service():clearCache() end) end
+
+-- For the log: which of the buttons for recording the app shows now, and which microphones are in use.
+local function shown()
+  local out = {}
+  for _, i in ipairs(sf.screen.findAll({ matches = '^(send|cancel|pause|resume|stop|slide to cancel|record (voice|video) message.*)$' }, 12)) do
+    out[#out + 1] = (i.contentDescription or i.text or '?'):sub(1, 24) .. (i.visible == false and ' (hidden)' or '')
+  end
+  pcall(function()
+    local list = java.import('android.app.ActivityThread'):currentApplication():getSystemService('audio'):getActiveRecordingConfigurations()
+    for k = 0, list:size() - 1 do
+      local ok, silent = pcall(function() return list:get(k):isClientSilenced() end)
+      out[#out + 1] = 'mic source ' .. list:get(k):getClientAudioSource() .. (ok and silent == true and ' silenced' or '')
+    end
+  end)
+  return #out > 0 and table.concat(out, ', ') or 'nothing'
+end
+
 local function telegram(mode)
   local on = microphone()
-  -- While recording, Send and Cancel have only a text; the Send of a typed message a description.
-  local function drawn(name)
-    local _, item = look({ named(name, true) })
-    return item and not item.contentDescription and item or nil
-  end
   if mode == 'cancel' then
     local cancel = on ~= false and drawn('Send') and drawn('Cancel')
+    for _ = 1, 3 do
+      if cancel or not on then break end
+      sf.sleep(120)
+      forget()
+      cancel = drawn('Send') and drawn('Cancel')
+    end
     if cancel then
-      press(cancel)
+      press(cancel, 150)
       local gone = becomes(false)
       if gone == false then
-        pcall(function() service():clearCache() end)
+        forget()
         cancel = drawn('Cancel')
-        if cancel then press(cancel) end
+        if cancel then press(cancel, 150) end
         gone = becomes(false)
       end
       if gone == false then failed('It was not cancelled') else say('Cancelled') end
       return true
     end
+    if on then note('no Cancel. Shown: ' .. shown()) end
     local rank, item = look({ named('Cancel voice recording'), named('Stop', true), named('Unread Messages') })
     if not rank then return false end
     local name = item.contentDescription or item.text
@@ -462,33 +513,32 @@ local function telegram(mode)
     say(name)
     return true
   end
-  local sending = on ~= false and drawn('Send')
-  if sending then
-    press(sending)
-    if becomes(false) ~= false then say('Sent') return true end
-  end
-  -- Android can tell of a recording a moment after it has ended. A touch on the button then would
-  -- change it from voice to video.
-  for _ = 1, 8 do
-    if not on or sending then break end
-    sf.sleep(150)
+  local sending = on ~= false and drawn('Send') or nil
+  for _ = 1, 3 do                                 -- it appears a moment after the recording has locked
+    if sending or not on then break end
+    sf.sleep(120)
+    forget()
     on = microphone()
-    if on and drawn('Send') then
-      press(drawn('Send'))
+    sending = on and drawn('Send') or nil
+  end
+  if sending then
+    press(sending, 150)
+    if becomes(false) ~= false then say('Sent') return true end
+    forget()
+    sending = drawn('Send')
+    if sending then
+      press(sending, 150)
       if becomes(false) ~= false then say('Sent') return true end
-      break
+      failed('It was not sent')
+      return true
     end
   end
-  if on then                                      -- it records, and Send is where its button was
-    local _, button = look({ named('Record voice message') })
-    if button then
-      press(button)
-      if becomes(false) ~= false then say('Sent') return true end
-    end
-    if sending then failed('It was not sent') return true end
-    -- Nothing was sent, so something else uses the microphone.
+  if on then
+    -- The microphone is in use, but this chat shows no Send: something else has it. Don't tap the button
+    -- to find out: a short tap changes it from voice to video. Recording starts all the same; if it was
+    -- this app after all, that touch sends the message, which holdAndSwipeUp notices.
     others = microphones() or 0
-    note('microphone in use elsewhere ' .. others)
+    note('no Send. Shown: ' .. shown())
   end
   -- On the list of chats: Saved Messages, as in Jieshuo.
   if look({ named('Open navigation menu') }) and look({ named('New Message', true) }) then
@@ -522,15 +572,24 @@ local function telegram(mode)
     return true
   end
   if rank == 4 then                               -- set to video: a short touch changes it to voice
-    press(item)
-    sf.sleep(500)
-    rank, item = look({ named('Record voice message') })
-    if not rank then sf.speak('Voice messages are off in this chat') return true end
+    press(item, 100)
+    for _ = 1, 10 do
+      sf.sleep(80)
+      forget()
+      rank, item = look({ named('Record voice message') })
+      if rank then break end
+    end
+    if not rank then failed('Voice messages are off in this chat') return true end
   end
-  return holdAndSwipeUp(function()
+  local done = holdAndSwipeUp(function()
     local _, button = look({ named('Record voice message') })
     return button
   end, function() return drawn('Send') and drawn('Cancel') and true or false end, 'Record')
+  if try and not try.failed and not try.sent then
+    forget()
+    if not drawn('Send') then try.unsure = true note('Telegram shows no Send') end
+  end
+  return done
 end
 
 -- Apps whose button screen readers can't reach. "at" is where it is when nothing on the screen
@@ -638,7 +697,7 @@ local function rowNames(f)
   for _, i in ipairs(sf.screen.findAll({ kind = 'clickable' }, 200)) do
     local b = i.bounds
     if b and not i.editable and b.bottom > f.bounds.top and b.top < f.bounds.bottom then
-      out[#out + 1] = tostring(i.contentDescription or i.id or i.className):match('([^/]*)$'):sub(1, 40)
+      out[#out + 1] = tostring(i.contentDescription or i.id or i.className):match('([^/]*)$'):gsub('[\128-\255]+', '~'):sub(1, 40)
     end
   end
   return table.concat(out, ' | ')
@@ -806,18 +865,23 @@ end
 local function writeDown(package, mode, done)
   local t = try
   try = nil
-  if not t or done == false and mode == 'cancel' then return end
+  if not t then return end
   pcall(function()
     if t.failed or done == false then
       local f = box()
       t[#t + 1] = f and 'row: ' .. rowNames(f) or 'no message box'
     end
+  end)
+  pcall(function() t[#t + 1] = 'now shown: ' .. shown() end)
+  pcall(function()
     local version = '?'
     pcall(function() version = tostring(java.import('android.app.ActivityThread'):currentApplication():getPackageManager():getPackageInfo(package, 0).versionName) end)
-    local line = (t.failed or done == false) and 'FAILED ' or 'ok '
+    local on = microphones()
+    -- What the phone tells, not what this tool hoped for.
+    local line = (t.failed or done == false) and 'FAILED ' or t.unsure and 'UNSURE ' or t.sent and t.sent:upper() .. ' ' or mode == 'record' and (on and on > 0 and 'RECORDING ' or 'UNSURE ') or 'ok '
     line = line .. package .. ' ' .. version .. ', ' .. mode .. ': ' .. table.concat(t, '; ')
     if #line > 1200 then line = line:sub(1, (utf8.offset(line, 0, 1200) or 1200) - 1) end
-    pcall(function() if t.failed or done == false then sf.log.warn('voice', line) else sf.log.info('voice', line) end end)
+    pcall(function() if t.failed or t.unsure or done == false then sf.log.warn('voice', line) else sf.log.info('voice', line) end end)
     if shell and shell.log then shell.log('voice', line) end
     local all = sf.storage.get('voicelog', {})
     local list = all[package] or {}
@@ -830,8 +894,14 @@ end
 
 local busy, last = false, -1e9
 -- mode: record (or send) and cancel. False, without having waited, when there is nothing to do here.
+local waiting                                      -- a gesture made while the one before was still at work
 function M.run(mode)
-  if busy and uptime() - busy < 15000 or uptime() - last < 300 then return true end   -- one swipe never records and sends
+  if busy and uptime() - busy < 15000 then
+    -- Made again long after: he means to send or cancel. At once is the same swipe felt twice.
+    if uptime() - busy > 1200 then waiting = mode note(mode .. ' again, kept for after this') else note(mode .. ' again at once, left out') end
+    return true
+  end
+  if uptime() - last < 300 then return true end   -- one swipe never records and sends
   local app = sf.app()
   local package = app and app.package or ''
   local kind = package:find('^com%.whatsapp') and whatsapp or package:find('^com%.facebook%.') and messenger
@@ -865,8 +935,13 @@ function M.run(mode)
   if not ok then note('error ' .. tostring(done)) if try then try.failed = true end end
   writeDown(package, mode, ok and done)
   if not ok then sf.log.warn('voice-message', tostring(done)) sf.playSound('end') return true end
-  if done == false then return false end
+  if done == false then waiting = nil return false end
   last = uptime()
+  if waiting then
+    local again = waiting
+    waiting, last = nil, -1e9
+    return M.run(again)
+  end
   return true
 end
 
