@@ -2,14 +2,15 @@ local manifest = {
   id = 'suyog-braille-helper',
   name = 'Braille keyboard helper',
   author = 'Suyog Dhungel',
-  version = '4',
+  version = '5',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'For Advanced Braille Keyboard: what you type reaches every text box, also in web pages and in dialogs of SandFly, and fields that refuse it, such as the amount in banking apps.',
   homepage = 'https://github.com/SuyogDhungel/sandfly-scripts',
   permissions = { 'screen', 'actions', 'speech', 'input', 'clipboard', 'dialogs', 'system', 'java' },
   commands = {
-    { id = 'type', title = 'Type into this field', menu = true },
+    { id = 'options', title = 'Braille keyboard helper', menu = true },
+    { id = 'type', title = 'Type into this field' },
     { id = 'log', title = 'Copy the typing log' },
   },
 }
@@ -678,6 +679,10 @@ end)()
 
 sf.onCommand('type', function() typing.run() end)
 sf.onCommand('log', function() every.run('log') end)
+sf.onCommand('options', function()
+  local what = sf.ui.choose('Braille keyboard helper', { { value = 'type', label = 'Type into this field' }, { value = 'log', label = 'Copy the typing log' } })
+  if what == 'type' then typing.run() elseif what == 'log' then every.run('log') end
+end)
 sf.onActions(function(item) return typing.actions(item) end)
 dialogs.start()
 typing.start()

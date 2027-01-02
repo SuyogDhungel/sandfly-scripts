@@ -44,7 +44,7 @@ These scripts ask for the Java permission, except the fancy text reader. SandFly
 
 ## Nepali Reader
 
-Nepali mode is on once the script is installed. Open the SandFly menu and choose **Nepali Reader options**:
+Nepali mode is on once the script is installed. Open the SandFly menu and choose **Nepali Reader**:
 
 - **Nepali mode**: on or off. Off, everything is read as without the script.
 - **Copy the item you were on, as Unicode Nepali**
@@ -52,7 +52,7 @@ Nepali mode is on once the script is installed. Open the SandFly menu and choose
 - **Old Nepali fonts** (automatic, always, off) and **Usual old font**
 - **Copy a problem report**: the last 10 texts it changed, to send when something is read wrong. Read it before you send it.
 
-**Nepali mode on or off** and the two copy commands are also in the SandFly menu by themselves, and in **Commands** > **Scripts**, where you can give them a gesture.
+**Nepali mode on or off** and the two copy commands are also in **Commands** > **Scripts**, where you can give them a gesture.
 
 Unlike the NVDA add-on, it repairs the text the PDF app gives and does not open the PDF file, so very damaged PDFs are less exact. Tables and headings of PDFs are not added. Scanned PDFs have no text to read. This is the first version, not yet tried on many phones.
 
@@ -64,10 +64,10 @@ License: GPL 2.0, as the add-on. The Nepali dictionary has its own license, in t
 2. Move through the screen. Each item is read in your language.
 3. Swipe left then up again to turn it off.
 
-It translates from any language into English until you choose others: open the script's page, then **Settings**, or run **Choose the language to translate from** and **Choose the language to translate into** in **Commands** > **Scripts**. **Translate this item**, in the SandFly menu, translates one item without turning it on.
+It translates from any language into English until you choose others: open the SandFly menu, **Translator**, or run **Choose the language to translate from** and **Choose the language to translate into** in **Commands** > **Scripts**. **Translate the item you were on**, also there, translates one item without turning it on.
 
 - All texts of a screen are sent together, so most items are ready before you reach them. An item that isn't ready within 3.5 seconds is read as it is.
-- It uses the fastest service that has a key, and the next one when that one doesn't answer. **Choose the translation service** and **Test the speed of the services** are in **Commands** > **Scripts**.
+- It uses the fastest service that has a key, and the next one when that one doesn't answer. The same window has **Translation service and key** and **Test the speed**.
 - Keys stay on your phone, where SandFly keeps its own.
 - For more speed, add a key of another service with **Choose the translation service**:
   - **Microsoft Translator**: make a Translator resource with the free F0 tier at [portal.azure.com](https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation), then open **Keys and Endpoint**. Free up to 2 million characters a month. An Azure account usually needs a bank card.
@@ -81,13 +81,13 @@ It translates from any language into English until you choose others: open the s
 
 It works by itself in every app. A button without a name gets one from, in this order:
 
-1. The name you gave it: move to the button, then SandFly menu, **Name this button**.
+1. The name you gave it: move to the button, then SandFly menu, **Button names**, **Name the button you were on**.
 2. The shared list, [button-names.json](button-names.json), which the script gets once a day.
 3. The name the app uses inside, in words, such as "Voice note" for `voice_note_btn`.
 4. The same icon seen before in any app.
 5. Google Gemini, which gets only the small pictures of the unnamed buttons, their place on the screen and the name of the app. It asks before the first time, and uses your own free Gemini key. At most 80 requests a day. Never from banking and wallet apps.
 
-Names can be wrong. Be careful with buttons that send, pay or delete. To share the names you gave, run **Copy my button names** in **Commands** > **Scripts** and send them in an [issue](https://github.com/SuyogDhungel/sandfly-scripts/issues). Checked names then go to everyone.
+Names can be wrong. Be careful with buttons that send, pay or delete. To share the names you gave, choose **Copy my button names** in the same window and send them in an [issue](https://github.com/SuyogDhungel/sandfly-scripts/issues). Checked names then go to everyone.
 
 ## Shortcut swipes
 
@@ -113,14 +113,14 @@ Names can be wrong. Be careful with buttons that send, pay or delete. To share t
 **Your own buttons**
 
 1. Go to the button you want, or remember its name.
-2. Open the SandFly menu and choose **Shortcut buttons**.
+2. Open the SandFly menu and choose **Shortcut swipes**, then **Shortcut buttons**.
 3. Choose **Add a button name to swipe up** or **swipe down**, or add the button you were on.
 
 Your own names come first, also in lists and calls. Capital or small letters make no difference, and only buttons are pressed. The first name in the list that is on the screen is pressed. A star stands for more text, as in `Skip*`. Double-tap a name to remove it. If you add nothing, the default names are used. They include Back and Navigate up for swipe up, so outside a list it can leave a screen; remove them if you do not want that.
 
 The switch at the top of that window turns the swipes on or off. Except in a call, the swipes and your own buttons work only while the reading control is **Default**.
 
-In banks and wallets that the script knows, it never presses OK, Accept, Continue and the like. **How to use shortcut swipes** in the SandFly menu shows the help again.
+In banks and wallets that the script knows, it never presses OK, Accept, Continue and the like. **Shortcut swipes**, **How to use shortcut swipes** in the SandFly menu shows the help again.
 
 ## Gemini text reader
 
@@ -190,7 +190,7 @@ To change a gesture, open the script in SandFly settings under **Scripts**, then
 For [Advanced Braille Keyboard](https://play.google.com/store/apps/details?id=abk.keyboard) and other Braille keyboards that cover the screen.
 
 - **Dialogs of SandFly**: small dialogs with a text box, such as a question of a script, lie on top of the keyboard. While you type, the script moves the dialog out of the way, and brings it back when you close the keyboard. This works by itself.
-- **Type into this field**: for fields that don't take the text. Focus the field, then choose **Type into this field** in the SandFly menu or in **Actions**, or give the command a gesture. Type in the box and close the keyboard. The text goes into the field, and SandFly says what the field has. On a number pad without a text field, the script presses the numbers.
+- **Type into this field**: for fields that don't take the text. Focus the field, then choose **Braille keyboard helper** in the SandFly menu and **Type into this field**, or **Type into this field** in **Actions**, or give the command a gesture. Type in the box and close the keyboard. The text goes into the field, and SandFly says what the field has. On a number pad without a text field, the script presses the numbers.
 - Always check an amount before you pay. The script never presses a button that sends or pays, and keeps nothing you type. SandFly can't check a password, so it only says that it was typed.
 - A field you used it for opens the box by itself next time. A switch in the box turns that off.
 

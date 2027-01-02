@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-shortcut-swipes',
   name = 'Shortcut swipes',
   author = 'Suyog Dhungel',
-  version = '3',
+  version = '4',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or any buttons you name, as the shortcut gestures of Jieshuo do.',
@@ -11,8 +11,9 @@ local manifest = {
   commands = {
     { id = 'up', title = 'Shortcut swipe up', gesture = 'swipeUp' },
     { id = 'down', title = 'Shortcut swipe down', gesture = 'swipeDown' },
-    { id = 'edit', title = 'Shortcut buttons', menu = true },
-    { id = 'help', title = 'How to use shortcut swipes', menu = true },
+    { id = 'options', title = 'Shortcut swipes', menu = true },
+    { id = 'edit', title = 'Shortcut buttons' },
+    { id = 'help', title = 'How to use shortcut swipes' },
   },
 }
 
@@ -496,6 +497,10 @@ sf.onCommand('up', function() return tool.run('up') end)
 sf.onCommand('down', function() return tool.run('down') end)
 sf.onCommand('edit', function() tool.run('edit') end)
 sf.onCommand('help', function() sf.ui.text('Shortcut swipes', HELP) end)
+sf.onCommand('options', function()
+  local what = sf.ui.choose('Shortcut swipes', {{ {{ value = 'edit', label = 'Shortcut buttons' }}, {{ value = 'help', label = 'How to use shortcut swipes' }} }})
+  if what == 'edit' then tool.run('edit') elseif what == 'help' then sf.ui.text('Shortcut swipes', HELP) end
+end)
 
 -- Once, after it is installed. Dialogs can't open on SandFly's own screens, so it waits for another.
 sf.run(function()
