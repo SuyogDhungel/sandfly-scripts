@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-shortcut-swipes',
   name = 'Shortcut swipes',
   author = 'Suyog Dhungel',
-  version = '4',
+  version = '5',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or any buttons you name, as the shortcut gestures of Jieshuo do.',
@@ -85,6 +85,9 @@ local tool = (function()
 -- Don't put a repeated group with | or repetition in a "matches": SandFly refuses the pattern with an
 -- error (Macros.compilePattern), and version 2 pressed nothing at all in a call because of one.
 -- OK, Accept and Continue are never pressed in banks and wallets, where they can pay.
+-- Version 5, after ideas of Smart Gestures by Adhikari Suman (no code of it): names that count in one app only, a
+-- practice mode that says what a swipe would press, an action for when no button is found, and the actions an app
+-- puts on an item, such as "Reply", by their name.
 local M = {}
 
 M.words = {
@@ -169,6 +172,10 @@ local function press(item, what)
   if not item then return false end
   local target = item.press or item
   local name = item.name or label(item)
+  if sf.storage.get('shortcuttry', false) and not what:find('^call') then
+    sf.speak('Would press ' .. tostring(name or 'a button'))
+    return true
+  end
   log(what)
   if not sf.screen.click(target) and not (target.tap and target:tap()) then return false end
   if name and name ~= '' and #name <= 160 then sf.speak(name) end
@@ -348,6 +355,29 @@ local function added(way)
   return out
 end
 
+-- Those for this app only. They come before all others.
+local function ofApp(way, pkg) return ((sf.storage.get('shortcutapps', {})[pkg]) or {})[way] or {} end
+
+-- An action the app puts on the focused item, by the names he added.
+local function itemAction(item, list)
+  if not item or item.password or #list == 0 then return false end
+  for _, w in ipairs(list) do
+    for _, a in ipairs(item.actions or {}) do
+      if type(a) == 'table' and a.id and a.label and fits({ fold(a.label) }, w) then
+        if sf.storage.get('shortcuttry', false) then sf.speak('Would choose ' .. a.label) return true end
+        log('item action')
+        if item:perform(a.id) then sf.speak(a.label) return true end
+      end
+    end
+  end
+  return false
+end
+
+M.otherwise = { { value = '', label = 'The item above or below' }, { value = 'SCROLL_BACK', label = 'Scroll back' }, { value = 'SCROLL_FORWARD', label = 'Scroll forward' },
+  { value = 'PREVIOUS_TRACK', label = 'Previous track' }, { value = 'NEXT_TRACK', label = 'Next track' }, { value = 'MEDIA_CONTROL', label = 'Play or pause' },
+  { value = 'BACK', label = 'Back' }, { value = 'HOME', label = 'Home' }, { value = 'OVERVIEW', label = 'Recent apps' }, { value = 'READ_FROM_TOP', label = 'Read from top' },
+  { value = 'READ_FROM_CURRENT', label = 'Read from here' }, { value = 'SPEAK_CURRENT_TIME', label = 'Speak the time' } }
+
 -- YouTube's short videos.
 local function short(way, pkg)
   if pkg ~= 'com.google.android.youtube' and pkg ~= 'anddea.yrf.tube' then return false end
@@ -366,7 +396,7 @@ local function go(way)
   local pkg = app and app.package or ''
   local m = mode()
   if m >= 1 and m <= 3 then
-    if m ~= 1 and named(way, pkg, added(way)) or call(way, m) then return true end
+    if m ~= 1 and (named(way, pkg, ofApp(way, pkg)) or named(way, pkg, added(way))) or call(way, m) then return true end
   end
   if not default(control()) then return false end
   local item = sf.screen.focused()
@@ -377,7 +407,8 @@ local function go(way)
       return true
     end
   end
-  if named(way, pkg, added(way)) then return true end
+  if named(way, pkg, ofApp(way, pkg)) or named(way, pkg, added(way)) then return true end
+  if itemAction(item, ofApp(way, pkg)) or itemAction(item, added(way)) then return true end
   if item then
     if item.range and tostring(item.className or ''):find('SeekBar') then
       item:perform(way == 'up' and 'scrollForward' or 'scrollBackward')
@@ -389,15 +420,23 @@ local function go(way)
     if short(way, pkg) or dialog(way, pkg) or named(way, pkg, M.list(way)) or homePage(way, pkg) then return true end
     if place == 'web' and item:nextHtmlElement('HEADING', way == 'up' and 'previous' or 'next') then return true end
   end
-  sf.commands.run(way == 'up' and 'MOVE_TO_ITEM_ABOVE' or 'MOVE_TO_ITEM_BELOW')
+  local other = place ~= 'list' and sf.storage.get('shortcutelse', {})[way] or ''
+  sf.commands.run(other ~= '' and other or way == 'up' and 'MOVE_TO_ITEM_ABOVE' or 'MOVE_TO_ITEM_BELOW')
   return true
 end
 
 ----------------------------------------------------------------- own names
+local scope                                       -- { package, label } while the names of one app are shown
+local function shown(way) if scope then return ofApp(way, scope.package) end return M.list(way) end
 local function keep(way, words)
-  local all = sf.storage.get('shortcutwords', {})
-  all[way] = words
-  sf.storage.set('shortcutwords', all)
+  local name = scope and 'shortcutapps' or 'shortcutwords'
+  local all = sf.storage.get(name, {})
+  if scope then
+    all[scope.package] = all[scope.package] or {}
+    all[scope.package][way] = #words > 0 and words or nil
+    if next(all[scope.package]) == nil then all[scope.package] = nil end
+  else all[way] = words end
+  sf.storage.set(name, all)
 end
 
 local function copy(list) local out = {} for i, w in ipairs(list) do out[i] = w end return out end
@@ -405,29 +444,44 @@ local function copy(list) local out = {} for i, w in ipairs(list) do out[i] = w 
 local function add(way, word)
   word = trim(word or '')
   if word == '' then return end
-  local words = copy(M.list(way))
+  local words = copy(shown(way))
   for _, w in ipairs(words) do if fold(w) == fold(word) then sf.speak(word .. ' is already in the list') return end end
   table.insert(words, 1, word)                               -- what is added counts before the rest
   keep(way, words)
   sf.speak(word .. ' added')
 end
 
--- One screen: a switch at the top for all of it, then the names. No name has a box of its own to tick.
+M.about = {
+  on = 'Swipe up and down press the buttons listed here.',
+  try = 'A swipe only says what it would press, and presses nothing. Calls are not affected.',
+  only = 'The lists below now hold names for this app only. They come before the general names.',
+}
+
+-- One screen: the switches, then the names. No name has a box of its own to tick.
 local function edit()
   -- The button that had the focus, before the window takes the focus.
   local ok, item = pcall(sf.screen.focused)
   local here = ok and item and label(item) or nil
   here = here and trim(here) or nil
   if here == '' or here and #here > 80 then here = nil end
+  local fine, app = pcall(sf.app)
+  app = fine and app and app.package and { package = app.package, label = app.label or app.package } or nil
+  scope = nil
   local form
   local function rows(way)
     local out = {}
-    for i, w in ipairs(M.list(way)) do out[i] = { value = tostring(i), label = w } end
+    for i, w in ipairs(shown(way)) do out[i] = { value = tostring(i), label = w } end
     return out
   end
   local function fresh() for _, way in ipairs({ 'up', 'down' }) do form:set(way, { items = rows(way) }) end end
-  local items = { { type = 'switch', id = 'on', label = 'Use shortcut swipes', value = not sf.storage.get('shortcutsoff', false),
-    onChange = function(on) if on then sf.storage.remove('shortcutsoff') else sf.storage.set('shortcutsoff', true) end end } }
+  local function switch(key, text, value, set)
+    return { type = 'switch', id = key, label = text, value = value, onChange = function(on) set(on) sf.speak((on and 'On. ' or 'Off. ') .. (on and M.about[key] or '')) end }
+  end
+  local items = {
+    switch('on', 'Use shortcut swipes', not sf.storage.get('shortcutsoff', false), function(on) if on then sf.storage.remove('shortcutsoff') else sf.storage.set('shortcutsoff', true) end end),
+    switch('try', 'Practice: say the button, press nothing', sf.storage.get('shortcuttry', false), function(on) sf.storage.set('shortcuttry', on) end),
+  }
+  if app then items[#items + 1] = switch('only', 'Names for ' .. app.label .. ' only', false, function(on) scope = on and app or nil fresh() end) end
   for _, way in ipairs({ 'up', 'down' }) do
     items[#items + 1] = { type = 'heading', label = 'Swipe ' .. way .. ' presses the first of these on the screen' }
     items[#items + 1] = { type = 'button', id = 'add' .. way, label = 'Add a button name to swipe ' .. way, onClick = function()
@@ -435,20 +489,23 @@ local function edit()
     if here then
       items[#items + 1] = { type = 'button', id = 'here' .. way, label = 'Add ' .. here .. ' to swipe ' .. way, onClick = function() add(way, here) fresh() end }
     end
-    items[#items + 1] = { type = 'items', id = way, items = rows(way), onSelect = function(value)
-      local words = copy(M.list(way))
+    items[#items + 1] = { type = 'items', id = way, items = rows(way), empty = 'No names yet', onSelect = function(value)
+      local words = copy(shown(way))
       local n = math.tointeger(tonumber(value))
       if not n or not words[n] or not sf.ui.confirm('Remove ' .. words[n] .. '?', { title = 'Swipe ' .. way, ok = 'Remove' }) then return end
-      if #words == 1 then sf.speak('The last name stays. Add another first') return end
+      if #words == 1 and not scope then sf.speak('The last name stays. Add another first') return end
       local gone = table.remove(words, n)
       keep(way, words)
       fresh()
       sf.speak(gone .. ' removed')
     end }
+    items[#items + 1] = { type = 'list', id = 'else' .. way, label = 'Swipe ' .. way .. ' when no button is found', items = M.otherwise, value = sf.storage.get('shortcutelse', {})[way] or '',
+      onChange = function(v) local all = sf.storage.get('shortcutelse', {}) all[way] = v ~= '' and v or nil sf.storage.set('shortcutelse', all) end }
   end
   items[#items + 1] = { type = 'button', id = 'reset', label = 'Use the default names', onClick = function()
-    if not sf.ui.confirm('Remove your own names and use the default ones?', { title = 'Shortcut buttons' }) then return end
+    if not sf.ui.confirm('Remove your own names, also those for single apps, and use the default ones?', { title = 'Shortcut buttons' }) then return end
     sf.storage.remove('shortcutwords')
+    sf.storage.remove('shortcutapps')
     fresh()
     sf.speak('Default names are used')
   end }
@@ -474,7 +531,7 @@ Players and other screens: up presses Previous or Rewind, down presses Next or F
 Home screen: the page before or after. Web page: the heading before or after.
 Anywhere else: the item above or below.
 
-Your own buttons: open the SandFly menu and choose Shortcut buttons. Choose Add a button name to swipe up or down, or add the button you were on. Your own names come first, also in lists. Capital or small letters make no difference, and only buttons are pressed. A star before or after a name stands for more text, as in Skip*. Double-tap a name to remove it. If you add nothing, the default names are used. The switch at the top turns all of it on or off.
+Your own buttons: open the SandFly menu and choose Shortcut swipes, then Shortcut buttons. Choose Add a button name to swipe up or down, or add the button you were on. Your own names come first, also in lists. Capital or small letters make no difference, and only buttons are pressed. A star before or after a name stands for more text, as in Skip*. Double-tap a name to remove it. If you add nothing, the default names are used. The switch at the top turns all of it on or off.
 
 The default names have Back and Navigate up for swipe up, so outside a list it can leave a screen. Remove them if you do not want that.
 
@@ -482,7 +539,12 @@ In banks and wallets, OK, Accept, Continue and the like are never pressed.
 
 To use another reading control, swipe up then down, or down then up, as usual. The swipes then belong to SandFly again.
 
-To read this again, choose How to use shortcut swipes in the SandFly menu.]]
+One app only: turn on Names for this app only at the top of Shortcut buttons, and add names. They come before all others there.
+Actions of an app: a name can also be an action the app puts on the item, such as Reply.
+Practice: with this switch on, a swipe only says what it would press.
+No button found: choose for each swipe what it does then, such as scroll, next track or back.
+
+To read this again, choose Shortcut swipes in the SandFly menu, then How to use shortcut swipes.]]
 
 local function turnOn()
   local p = prefs()

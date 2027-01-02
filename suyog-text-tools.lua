@@ -1,25 +1,139 @@
 local manifest = {
-  id = 'suyog-gemini-text',
-  name = 'Gemini text reader',
+  id = 'suyog-text-tools',
+  name = 'Text tools',
   author = 'Suyog Dhungel',
-  version = '3',
+  version = '1',
   minApiVersion = 8,
   testedApiVersion = 10,
-  description = 'Reads the text in the focused picture, or on the screen, with Google Gemini and your own key. Good with Nepali and mixed text.',
+  description = 'Reads fancy letters made from symbols as plain letters, and reads the text in pictures and on the screen with Google Gemini and your own free key. Good with Nepali and mixed text.',
   homepage = 'https://github.com/SuyogDhungel/sandfly-scripts',
-  permissions = { 'screen', 'actions', 'input', 'network', 'clipboard', 'dialogs', 'java' },
+  permissions = { 'speech', 'screen', 'actions', 'input', 'network', 'clipboard', 'dialogs', 'java' },
+  settings = {
+    { key = 'fancy', type = 'switch', title = 'Read fancy letters as plain letters', summary = 'Bold, circled and other letters made from symbols are spoken as normal letters.', default = true },
+    { key = 'gesture', type = 'switch', title = 'Two-finger triple tap reads a picture', summary = 'Triple-tap with two fingers to read the text in the picture you are on, or on the screen. Only that picture is sent to Google Gemini.', default = true },
+  },
   commands = {
-    { id = 'read', title = 'Read text with Gemini', gesture = 'twoFingerTripleTap', menu = true },
+    { id = 'options', title = 'Text tools', menu = true },
+    { id = 'read', title = 'Read text with Gemini', gesture = 'twoFingerTripleTap' },
     { id = 'key', title = 'Change Gemini key' },
   },
 }
 
+-- The one entry in the SandFly menu: a switch for each part, from the settings above.
+local function window(title, more, changed)
+  local items, all = {}, {}
+  for _, s in ipairs(sf.manifest().settings) do
+    if s.type == 'switch' then
+      all[#all + 1] = s.title .. ': ' .. (s.summary or '')
+      items[#items + 1] = { type = 'switch', id = s.key, label = s.title, value = sf.settings.get(s.key), onChange = function(on)
+        sf.settings.set(s.key, on)
+        if changed then changed(s.key, on) end
+        sf.speak((on and 'On. ' or 'Off. ') .. (s.summary or ''))
+      end }
+    end
+  end
+  for _, x in ipairs(more or {}) do items[#items + 1] = x end
+  items[#items + 1] = { type = 'button', id = 'about', label = 'What each option does', onClick = function() sf.ui.text(title, table.concat(all, '\n\n')) end }
+  return sf.ui.window({ title = title, items = items })
+end
+
+-- This script took the place of older, smaller ones. Together they would do everything twice, so those are turned off, once.
+local function replaces(list)
+  if sf.storage.get('replaced', false) then return end
+  sf.storage.set('replaced', true)
+  local n = 0
+  pcall(function()
+    local store = java.import('io.github.aaron_gh.sandfly.screenreader.scripting.ScriptStore').Companion:get(java.import('android.app.ActivityThread'):currentApplication())
+    for _, id in ipairs(list) do
+      local s = store:find(id)
+      if s and s:getEnabled() then store:setEnabled(id, false) n = n + 1 end
+    end
+  end)
+  if n > 0 then sf.speak(sf.manifest().name .. ' replaces ' .. n .. (n == 1 and ' older script, which is' or ' older scripts, which are') .. ' now off. You can remove ' .. (n == 1 and 'it' or 'them')) end
+end
+
+local shell
+local fancy = (function()
+-- Text such as 𝐇𝐞𝐥𝐥𝐨, 𝘩𝘦𝘭𝘭𝘰, ⓗⓔⓛⓛⓞ or ʜᴇʟʟᴏ is made of symbols that only look like
+-- letters, so many voices spell out codes or say nothing. This turns them back into
+-- plain letters just before SandFly speaks. Nepali, Hindi and emoji stay as they are.
+local M = {}
+
+local SMALL = {
+  ['ᴀ'] = 'a', ['ʙ'] = 'b', ['ᴄ'] = 'c', ['ᴅ'] = 'd', ['ᴇ'] = 'e', ['ꜰ'] = 'f', ['ɢ'] = 'g', ['ʜ'] = 'h', ['ɪ'] = 'i',
+  ['ᴊ'] = 'j', ['ᴋ'] = 'k', ['ʟ'] = 'l', ['ᴍ'] = 'm', ['ɴ'] = 'n', ['ᴏ'] = 'o', ['ᴘ'] = 'p', ['ǫ'] = 'q', ['ꞯ'] = 'q',
+  ['ʀ'] = 'r', ['ꜱ'] = 's', ['ᴛ'] = 't', ['ᴜ'] = 'u', ['ᴠ'] = 'v', ['ᴡ'] = 'w', ['ʏ'] = 'y', ['ᴢ'] = 'z',
+  ['ᵃ'] = 'a', ['ᵇ'] = 'b', ['ᶜ'] = 'c', ['ᵈ'] = 'd', ['ᵉ'] = 'e', ['ᶠ'] = 'f', ['ᵍ'] = 'g', ['ʰ'] = 'h', ['ⁱ'] = 'i',
+  ['ʲ'] = 'j', ['ᵏ'] = 'k', ['ˡ'] = 'l', ['ᵐ'] = 'm', ['ⁿ'] = 'n', ['ᵒ'] = 'o', ['ᵖ'] = 'p', ['ʳ'] = 'r', ['ˢ'] = 's',
+  ['ᵗ'] = 't', ['ᵘ'] = 'u', ['ᵛ'] = 'v', ['ʷ'] = 'w', ['ˣ'] = 'x', ['ʸ'] = 'y', ['ᶻ'] = 'z',
+  ['ℂ'] = 'C', ['ℊ'] = 'g', ['ℋ'] = 'H', ['ℌ'] = 'H', ['ℍ'] = 'H', ['ℎ'] = 'h', ['ℐ'] = 'I', ['ℑ'] = 'I', ['ℒ'] = 'L',
+  ['ℓ'] = 'l', ['ℕ'] = 'N', ['ℙ'] = 'P', ['ℚ'] = 'Q', ['ℛ'] = 'R', ['ℜ'] = 'R', ['ℝ'] = 'R', ['ℤ'] = 'Z', ['ℨ'] = 'Z',
+  ['ℬ'] = 'B', ['ℭ'] = 'C', ['ℯ'] = 'e', ['ℰ'] = 'E', ['ℱ'] = 'F', ['ℳ'] = 'M', ['ℴ'] = 'o',
+}
+local plain = {}
+for k, v in pairs(SMALL) do plain[utf8.codepoint(k)] = v end
+
+local function letter(c)
+  if c < 0x250 then return plain[c] end
+  if c >= 0x1D400 and c <= 0x1D6A3 then
+    local i = (c - 0x1D400) % 52
+    return string.char(i < 26 and 65 + i or 71 + i)
+  end
+  if c >= 0x1D7CE and c <= 0x1D7FF then return string.char(48 + (c - 0x1D7CE) % 10) end
+  if c >= 0xFF01 and c <= 0xFF5E then return string.char(c - 0xFEE0) end
+  if c >= 0x24B6 and c <= 0x24CF then return string.char(65 + c - 0x24B6) end
+  if c >= 0x24D0 and c <= 0x24E9 then return string.char(97 + c - 0x24D0) end
+  if c >= 0x249C and c <= 0x24B5 then return string.char(97 + c - 0x249C) end
+  if c >= 0x1F130 and c <= 0x1F149 then return string.char(65 + c - 0x1F130) end
+  if c >= 0x1F150 and c <= 0x1F169 then return string.char(65 + c - 0x1F150) end
+  return plain[c]
+end
+
+local known = {}                                  -- symbol to letter, so that each is worked out once
+local function one(mark)
+  local new = known[mark]
+  if new == nil then
+    local c = utf8.codepoint(mark)
+    new = c >= 0x332 and c <= 0x338 and '' or letter(c) or false       -- '': lines through or under letters
+    known[mark] = new
+  end
+  return new or nil
+end
+
+-- 🅰 🅱 🅾 🅿 are also emoji, so these squares count only next to another one.
+local function squares(text)
+  local codes, out = {}, {}
+  for _, c in utf8.codes(text) do codes[#codes + 1] = c end
+  local function square(x) return x and x >= 0x1F170 and x <= 0x1F189 end
+  for i, c in ipairs(codes) do
+    out[i] = square(c) and (square(codes[i - 1]) or square(codes[i + 1])) and string.char(65 + c - 0x1F170) or utf8.char(c)
+  end
+  return table.concat(out)
+end
+
+-- SandFly gives scripts 30 milliseconds before each phrase, so this must be quick: only the
+-- symbols are looked at, and long texts, which are not written in fancy letters, not at all.
+function M.fix(text)
+  if type(text) ~= 'string' or #text > 1200 or not text:find('[\xC7\xCC\xC9\xCA\xCB\xE1\xE2\xEA\xEF\xF0]') or not utf8.len(text) then return nil end
+  local new = text
+  if #text < 300 and text:find('\xF0\x9F\x85[\xB0-\xBF]') or #text < 300 and text:find('\xF0\x9F\x86[\x80-\x89]') then new = squares(new) end
+  new = new:gsub('[\xC7\xCC\xC9\xCA\xCB\xE1\xE2\xEA\xEF\xF0][\x80-\xBF]+', one)
+  return new ~= text and new or nil
+end
+
+function M.start()
+  M.stop = sf.onSpeech(function(text) return M.fix(text) end)
+end
+
+return M
+end)()
+
+local gemini = (function()
 -- Reads text with Gemini, in its own language. With focus on a picture or another large item,
 -- only that part of the screen is sent and read. Otherwise it is the screen below the status
 -- bar, and the lines come in a list, where choosing one taps it.
 -- The first use asks for the key, which stays on the phone, where SandFly keeps its Gemini key.
 -- Without a key or internet, the phone reads the text itself.
-local shell = ...
 local MODELS = { 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite' }
 local MAX_SIDE, QUALITY = 1280, 75
 local URL = 'https://generativelanguage.googleapis.com/v1beta/models/'
@@ -228,5 +342,23 @@ function M.key()
   if askKey() then sf.speak('Key saved') end
 end
 
-sf.onCommand('read', function() M.run() end)
-sf.onCommand('key', function() M.key() end)
+return M
+end)()
+
+local function look() if sf.settings.get('fancy') then if not fancy.on then fancy.on = true sf.run(fancy.start) end elseif fancy.on then fancy.on = false pcall(fancy.stop) end end
+sf.onSettingChange(look)
+-- The command also runs from the window and from a gesture chosen by hand; the switch is only for its own gesture.
+sf.onCommand('read', function(event)
+  if event and event.via == 'gesture' and not sf.settings.get('gesture') then return false end
+  gemini.run()
+end)
+sf.onCommand('key', function() gemini.key() end)
+sf.onCommand('options', function()
+  local form
+  form = window('Text tools', {
+    { type = 'button', id = 'read', label = 'Read the picture or screen with Gemini', onClick = function() form:close() sf.sleep(500) gemini.run() end },
+    { type = 'button', id = 'key', label = 'Change Gemini key', onClick = function() gemini.key() end },
+  }, look)
+end)
+replaces({ 'suyog-fancy-text', 'suyog-gemini-text' })
+look()

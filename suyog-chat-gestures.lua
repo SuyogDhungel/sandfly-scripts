@@ -1,30 +1,316 @@
 local manifest = {
-  id = 'suyog-viber',
-  name = 'Viber gestures',
+  id = 'suyog-chat-gestures',
+  name = 'Chat gestures',
   author = 'Suyog Dhungel',
-  version = '14',
+  version = '1',
   minApiVersion = 8,
   testedApiVersion = 10,
-  description = 'Record, send and cancel voice messages in Viber with a swipe, though its button can\'t be focused.',
+  description = 'Voice messages, calls, reply, forward and more with swipes in WhatsApp, Messenger, Telegram and apps like it, Viber and Instagram. Each app has a switch.',
   homepage = 'https://github.com/SuyogDhungel/sandfly-scripts',
-  apps = { 'com.viber.voip' },
-  permissions = { 'screen', 'actions', 'speech', 'input', 'java' },
+  permissions = { 'screen', 'actions', 'speech', 'input', 'dialogs', 'java' },
   settings = {
-    { key = 'buzz', type = 'switch', title = 'Vibrate when recording has started', default = true },
+    { key = 'whatsapp', type = 'switch', title = 'WhatsApp', summary = 'Swipe left then right records and sends a voice message, right then left cancels it. In a call they answer and end it.', default = true },
+    { key = 'messenger', type = 'switch', title = 'Messenger', summary = 'Voice messages, and swipes with a hold for calls, microphone and speaker.', default = true },
+    { key = 'telegram', type = 'switch', title = 'Telegram and apps like it', summary = 'Voice messages, reply, forward, edit, save, copy, delete and more with swipes. Also in Telegraph, Nekogram and OctoGram.', default = true },
+    { key = 'viber', type = 'switch', title = 'Viber', summary = 'Swipe left then right records and sends a voice message, right then left cancels it.', default = true },
+    { key = 'instagram', type = 'switch', title = 'Instagram', summary = 'Swipe left then right records and sends a voice message in chats, right then left cancels it. Swipe down then left plays or pauses a reel.', default = true },
+    { key = 'buzz', type = 'switch', title = 'Vibrate when recording has started', summary = 'One short vibration tells that the recording has really begun.', default = true },
   },
   commands = {
+    { id = 'options', title = 'Chat gestures', menu = true },
+    { id = 'swipeRightThenLeft', title = 'WhatsApp, Telegram, Viber, Instagram: Cancel or stop; Messenger: Send', gesture = 'swipeRightThenLeft' },
     { id = 'swipeLeftThenRight', title = 'Record or send a voice message', gesture = 'swipeLeftThenRight' },
-    { id = 'swipeRightThenLeft', title = 'Cancel or stop', gesture = 'swipeRightThenLeft' },
+    { id = 'swipeRightAndHold', title = 'Answer call', gesture = 'swipeRightAndHold' },
+    { id = 'swipeLeftAndHold', title = 'Decline or end call', gesture = 'swipeLeftAndHold' },
+    { id = 'swipeUpAndHold', title = 'Microphone on or off', gesture = 'swipeUpAndHold' },
+    { id = 'swipeDownAndHold', title = 'Microphone on or off', gesture = 'swipeDownAndHold' },
+    { id = 'swipeUpThenRightAndHold', title = 'Speaker on or off', gesture = 'swipeUpThenRightAndHold' },
+    { id = 'swipeUpThenLeftAndHold', title = 'Speaker on or off', gesture = 'swipeUpThenLeftAndHold' },
+    { id = 'swipeDownThenLeftAndHold', title = 'Voice call', gesture = 'swipeDownThenLeftAndHold' },
+    { id = 'swipeDownThenRightAndHold', title = 'Video call', gesture = 'swipeDownThenRightAndHold' },
+    { id = 'swipeLeftThenUp', title = 'Save', gesture = 'swipeLeftThenUp' },
+    { id = 'swipeLeftThenDown', title = 'Delete (you confirm)', gesture = 'swipeLeftThenDown' },
+    { id = 'swipeRightThenDown', title = 'Actions', gesture = 'swipeRightThenDown' },
+    { id = 'swipeDownThenLeft', title = 'Telegram: Play or download; Instagram: Play or pause reel', gesture = 'swipeDownThenLeft' },
+    { id = 'swipeRightThenUp', title = 'Copy or share', gesture = 'swipeRightThenUp' },
+    { id = 'swipeDownThenRight', title = 'Edit message', gesture = 'swipeDownThenRight' },
+    { id = 'swipeUpThenLeft', title = 'Forward', gesture = 'swipeUpThenLeft' },
+    { id = 'swipeUpThenRight', title = 'Reply', gesture = 'swipeUpThenRight' },
+    { id = 'twoFingerDoubleTap', title = 'Video call', gesture = 'twoFingerDoubleTap' },
+    { id = 'threeFingerSwipeUp', title = 'Read more', gesture = 'threeFingerSwipeUp' },
+    { id = 'threeFingerSwipeDown', title = 'Copy', gesture = 'threeFingerSwipeDown' },
+    { id = 'threeFingerSwipeLeft', title = 'Delete chat (you confirm)', gesture = 'threeFingerSwipeLeft' },
+    { id = 'threeFingerSwipeRight', title = 'Clear history (you confirm)', gesture = 'threeFingerSwipeRight' },
+    { id = 'fourFingerSwipeUp', title = 'Pin or unpin', gesture = 'fourFingerSwipeUp' },
+    { id = 'fourFingerSwipeDown', title = 'Copy message', gesture = 'fourFingerSwipeDown' },
+    { id = 'fourFingerSwipeLeft', title = 'Play speed', gesture = 'fourFingerSwipeLeft' },
+    { id = 'twoFingerDoubleTapAndHold', title = 'Voice call or mute', gesture = 'twoFingerDoubleTapAndHold' },
   },
 }
+
+-- The one entry in the SandFly menu: a switch for each part, from the settings above.
+local function window(title, more, changed)
+  local items, all = {}, {}
+  for _, s in ipairs(sf.manifest().settings) do
+    if s.type == 'switch' then
+      all[#all + 1] = s.title .. ': ' .. (s.summary or '')
+      items[#items + 1] = { type = 'switch', id = s.key, label = s.title, value = sf.settings.get(s.key), onChange = function(on)
+        sf.settings.set(s.key, on)
+        if changed then changed(s.key, on) end
+        sf.speak((on and 'On. ' or 'Off. ') .. (s.summary or ''))
+      end }
+    end
+  end
+  for _, x in ipairs(more or {}) do items[#items + 1] = x end
+  items[#items + 1] = { type = 'button', id = 'about', label = 'What each option does', onClick = function() sf.ui.text(title, table.concat(all, '\n\n')) end }
+  return sf.ui.window({ title = title, items = items })
+end
+
+-- This script took the place of older, smaller ones. Together they would do everything twice, so those are turned off, once.
+local function replaces(list)
+  if sf.storage.get('replaced', false) then return end
+  sf.storage.set('replaced', true)
+  local n = 0
+  pcall(function()
+    local store = java.import('io.github.aaron_gh.sandfly.screenreader.scripting.ScriptStore').Companion:get(java.import('android.app.ActivityThread'):currentApplication())
+    for _, id in ipairs(list) do
+      local s = store:find(id)
+      if s and s:getEnabled() then store:setEnabled(id, false) n = n + 1 end
+    end
+  end)
+  if n > 0 then sf.speak(sf.manifest().name .. ' replaces ' .. n .. (n == 1 and ' older script, which is' or ' older scripts, which are') .. ' now off. You can remove ' .. (n == 1 and 'it' or 'them')) end
+end
 
 -- Which gestures each app has.
 local MAPS = {
+  ['com.whatsapp'] = { ['swipeRightThenLeft'] = 'RUN:voice-message.cancel', ['swipeLeftThenRight'] = 'RUN:voice-message.record' },
+  ['com.facebook.orca'] = { ['swipeRightThenLeft'] = 'DO:ms-send', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['swipeRightAndHold'] = 'DO:ms-answer', ['swipeLeftAndHold'] = 'DO:ms-end', ['swipeUpAndHold'] = 'DO:ms-mic', ['swipeDownAndHold'] = 'DO:ms-mic', ['swipeUpThenRightAndHold'] = 'DO:ms-speaker', ['swipeUpThenLeftAndHold'] = 'DO:ms-speaker', ['swipeDownThenLeftAndHold'] = 'DO:ms-call', ['swipeDownThenRightAndHold'] = 'DO:ms-video' },
+  ['org.telegram.messenger'] = { ['swipeLeftThenUp'] = 'DO:tm-save', ['swipeLeftThenDown'] = 'DO:tm-delete', ['swipeRightThenDown'] = 'SHOW_CUSTOM_ACTIONS', ['swipeRightThenLeft'] = 'RUN:voice-message.cancel', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['swipeDownThenLeft'] = 'DO:tm-play', ['swipeRightThenUp'] = 'DO:tm-copy', ['swipeDownThenRight'] = 'DO:tm-edit', ['swipeUpThenLeft'] = 'DO:tm-forward', ['swipeUpThenRight'] = 'DO:tm-reply' },
+  ['ir.ilmili.telegraph'] = { ['swipeRightThenLeft'] = 'RUN:voice-message.cancel', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['twoFingerDoubleTap'] = 'DO:tg-video', ['threeFingerSwipeUp'] = 'DO:tg-more', ['threeFingerSwipeDown'] = 'COPY', ['threeFingerSwipeLeft'] = 'DO:tg-delchat', ['threeFingerSwipeRight'] = 'DO:tg-clear', ['fourFingerSwipeUp'] = 'DO:tg-pin', ['fourFingerSwipeDown'] = 'DO:tg-copy', ['fourFingerSwipeLeft'] = 'DO:tg-speed', ['twoFingerDoubleTapAndHold'] = 'DO:tg-call' },
+  ['it.octogram.android'] = { ['swipeLeftThenUp'] = 'DO:tm-save', ['swipeLeftThenDown'] = 'DO:tm-delete', ['swipeRightThenDown'] = 'SHOW_CUSTOM_ACTIONS', ['swipeRightThenLeft'] = 'RUN:voice-message.cancel', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['swipeDownThenLeft'] = 'DO:tm-play', ['swipeRightThenUp'] = 'DO:tm-copy', ['swipeDownThenRight'] = 'DO:tm-edit', ['swipeUpThenLeft'] = 'DO:tm-forward', ['swipeUpThenRight'] = 'DO:tm-reply', ['twoFingerDoubleTap'] = 'DO:tg-video', ['threeFingerSwipeUp'] = 'DO:tg-more', ['threeFingerSwipeDown'] = 'COPY', ['fourFingerSwipeUp'] = 'DO:tg-pin', ['fourFingerSwipeDown'] = 'DO:tg-copy', ['fourFingerSwipeLeft'] = 'DO:tg-speed', ['twoFingerDoubleTapAndHold'] = 'DO:tg-call' },
   ['com.viber.voip'] = { ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['swipeRightThenLeft'] = 'RUN:voice-message.cancel' },
+  ['com.instagram.android'] = { ['swipeDownThenLeft'] = 'DO:ig-play', ['swipeLeftThenRight'] = 'RUN:voice-message.record', ['swipeRightThenLeft'] = 'RUN:voice-message.cancel' },
 }
-local SAME = { ['com.viber.voip'] = 'com.viber.voip' }
-
+local SAME = { ['com.whatsapp'] = 'com.whatsapp', ['com.whatsapp.w4b'] = 'com.whatsapp', ['com.facebook.orca'] = 'com.facebook.orca', ['org.telegram.messenger'] = 'org.telegram.messenger', ['org.telegram.messenger.web'] = 'org.telegram.messenger', ['org.telegram.messenger.beta'] = 'org.telegram.messenger', ['org.telegram.plus'] = 'org.telegram.messenger', ['ir.ilmili.telegraph'] = 'ir.ilmili.telegraph', ['tw.nekomimi.nekogram'] = 'org.telegram.messenger', ['tw.nekomimi.nekogram.beta'] = 'org.telegram.messenger', ['nekox.messenger'] = 'org.telegram.messenger', ['xyz.nextalone.nagram'] = 'org.telegram.messenger', ['it.octogram.android'] = 'it.octogram.android', ['com.exteragram.messenger'] = 'org.telegram.messenger', ['com.radolyn.ayugram'] = 'org.telegram.messenger', ['uz.unnarsx.cherrygram'] = 'org.telegram.messenger', ['it.owlgram.android'] = 'org.telegram.messenger', ['org.forkgram.messenger'] = 'org.telegram.messenger', ['it.belloworld.mercurygram'] = 'org.telegram.messenger', ['cc.sukazyo.nukogram'] = 'org.telegram.messenger', ['org.vidogram.messenger'] = 'org.telegram.messenger', ['com.viber.voip'] = 'com.viber.voip', ['com.instagram.android'] = 'com.instagram.android' }
+local SWITCH = { ['com.whatsapp'] = 'whatsapp', ['com.whatsapp.w4b'] = 'whatsapp', ['com.facebook.orca'] = 'messenger', ['org.telegram.messenger'] = 'telegram', ['org.telegram.messenger.web'] = 'telegram', ['org.telegram.messenger.beta'] = 'telegram', ['org.telegram.plus'] = 'telegram', ['ir.ilmili.telegraph'] = 'telegram', ['tw.nekomimi.nekogram'] = 'telegram', ['tw.nekomimi.nekogram.beta'] = 'telegram', ['nekox.messenger'] = 'telegram', ['xyz.nextalone.nagram'] = 'telegram', ['it.octogram.android'] = 'telegram', ['com.exteragram.messenger'] = 'telegram', ['com.radolyn.ayugram'] = 'telegram', ['uz.unnarsx.cherrygram'] = 'telegram', ['it.owlgram.android'] = 'telegram', ['org.forkgram.messenger'] = 'telegram', ['it.belloworld.mercurygram'] = 'telegram', ['cc.sukazyo.nukogram'] = 'telegram', ['org.vidogram.messenger'] = 'telegram', ['com.viber.voip'] = 'viber', ['com.instagram.android'] = 'instagram' }
+-- The steps of each action: what to look for on the screen and what to press.
+local ACTIONS = {
+  ['ms-send'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Send$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Send$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'BACK' }, { ['type'] = 'end_if' } } },
+  ['ms-answer'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Answer', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Answer', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'No call to answer' }, { ['type'] = 'end_if' } } },
+  ['ms-end'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^End call', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^End call', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else_if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Decline', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Decline', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'No call to end' }, { ['type'] = 'end_if' } } },
+  ['ms-mic'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Unmute microphone', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Unmute microphone', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else_if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Mute microphone', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Mute microphone', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Microphone button not found' }, { ['type'] = 'end_if' } } },
+  ['ms-speaker'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Turn on speakerphone', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Turn on speakerphone', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else_if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Turn off speakerphone', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Turn off speakerphone', ['regex'] = true, ['field'] = 'description', ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Speaker button not found' }, { ['type'] = 'end_if' } } },
+  ['ms-call'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Start (an )?)?(audio|voice) call', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Start (an )?)?(audio|voice) call', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Button not found' }, { ['type'] = 'end_if' } } },
+  ['ms-video'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Start (a )?)?video ?(call|chat)', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Start (a )?)?video ?(call|chat)', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Button not found' }, { ['type'] = 'end_if' } } },
+  ['tm-save'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'editing' } } }, { ['type'] = 'command', ['command'] = 'CLEAR_TEXT' }, { ['type'] = 'else' }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Save', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-delete'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'editing' } } }, { ['type'] = 'command', ['command'] = 'GRANULAR_EDITING' }, { ['type'] = 'else' }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Delete$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Delete$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Delete$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Delete$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-play'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Play|Pause|Download' } } }, { ['type'] = 'perform', ['label'] = 'Play|Pause|Download' }, { ['type'] = 'else' }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Play|Pause|Download)', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Play|Pause|Download)', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Button not found' }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-copy'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^(Copy|Share)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-edit'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Edit$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Edit$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Edit$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Edit$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-forward'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Forward$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Forward$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Forward$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Forward$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tm-reply'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'editing' } } }, { ['type'] = 'command', ['command'] = 'PASTE' }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'SWIPE_LEFT_ON_ITEM' }, { ['type'] = 'end_if' } } },
+  ['tg-video'] = { ['steps'] = { { ['type'] = 'tap', ['label'] = '^More options$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Video call', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 } } },
+  ['tg-more'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Read more', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Read more', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Button not found' }, { ['type'] = 'end_if' } } },
+  ['tg-delchat'] = { ['steps'] = { { ['type'] = 'tap', ['label'] = '^More options$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Delete chat', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 } } },
+  ['tg-clear'] = { ['steps'] = { { ['type'] = 'tap', ['label'] = '^More options$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Clear history', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 } } },
+  ['tg-pin'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^(Pin|Unpin)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tg-copy'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'action', ['label'] = 'Message options' } } }, { ['type'] = 'perform', ['label'] = 'Message options' }, { ['type'] = 'tap', ['label'] = '^Copy$', ['regex'] = true, ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'command', ['command'] = 'PERFORM_LONG_CLICK_ACTION' }, { ['type'] = 'wait', ['ms'] = 600 }, { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^Copy$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^Copy$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^(Message options|More options)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Copy$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' }, { ['type'] = 'end_if' } } },
+  ['tg-speed'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = 'speed|^2x', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = 'speed|^2x', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'Button not found' }, { ['type'] = 'end_if' } } },
+  ['tg-call'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = '^(Mute|Unmute)$', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = '^(Mute|Unmute)$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'tap', ['label'] = '^More options$', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'tap', ['label'] = '^Call', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 3000 }, { ['type'] = 'end_if' } } },
+  ['ig-play'] = { ['steps'] = { { ['type'] = 'if', ['condition'] = { { ['test'] = 'item', ['label'] = 'Reel by', ['regex'] = true, ['kind'] = 'clickable' } } }, { ['type'] = 'tap', ['label'] = 'Reel by', ['regex'] = true, ['kind'] = 'clickable', ['timeout'] = 1000 }, { ['type'] = 'else' }, { ['type'] = 'speak_text', ['text'] = 'No reel found' }, { ['type'] = 'end_if' } } },
+}
 local shell = {}
+
+local function query(s)
+  local q = { kind = s.kind }
+  if s.regex then q.matches = s.label else q.contains = s.label end
+  if s.field then q.field = s.field == 'state' and 'stateDescription' or s.field end
+  if s.kind == 'long_clickable' then q.kind = 'longClickable' end
+  return q
+end
+
+local function now() return java.import('android.os.SystemClock'):uptimeMillis() end
+
+local function hold(s)
+  local item = sf.screen.waitFor(query(s), s.timeout or 3000, 100)
+  if not item then return false end
+  local b, ms = item.bounds, s.hold or 1000
+  local x, y = (b.left + b.right) // 2, (b.top + b.bottom) // 2
+  if not s.slide then return sf.touch.longPress(x, y, ms) end
+  pcall(function() shell.holding = now() + ms + 2500 end)                -- the other tools keep away from touches until then
+  local far = math.floor((s.distance or 100) * (sf.device.info().screen.density or 3))
+  if far > 100 then local d = sf.device.info().screen.density or 3; if d > 20 then far = (s.distance or 100) * d // 160 end end
+  local dx = s.slide == 'left' and -far or s.slide == 'right' and far or 0
+  local dy = s.slide == 'up' and -far or s.slide == 'down' and far or 0
+  -- One stroke keeps an even speed, so tiny back-and-forth moves make the hold.
+  local slideMs = 300
+  local jitter = math.max(2, math.min(90, math.ceil(far * ms / slideMs / 16)))
+  local pts = {}
+  for i = 1, jitter do pts[i] = { x = x + (i % 2 == 0 and 8 or -8), y = y } end
+  pts[#pts + 1] = { x = math.max(0, x + dx), y = math.max(0, y + dy) }
+  local function touch() return sf.touch.gesture({ { points = pts, duration = math.min(10000, ms + slideMs) } }) end
+  if shell.wholeScreen then return shell.wholeScreen(touch) end
+  return touch()
+end
+
+-- Whether a voice message is being recorded: its button has gone, or there is one to send or stop.
+local function recording(s)
+  for _ = 1, 6 do
+    sf.sleep(200)
+    if sf.screen.find({ matches = '^(Send|Stop|Pause|Pause recording|Stop recording)$', field = 'description', kind = 'clickable' })
+      or not sf.screen.find(query(s)) then return true end
+  end
+  return false
+end
+
+-- Starts a voice message and makes sure of it: holds the button and slides up to lock, then
+-- holds with a shorter slide, then clicks as for a screen reader, until the app records.
+local function record(s)
+  local slow = {}
+  for k, v in pairs(s) do slow[k] = v end
+  slow.hold, slow.distance = 700, 130          -- short: an unlocked message of a second would be sent
+  local ways = {
+    function() return hold(s) end,
+    function() return hold(slow) end,
+    function() local i = sf.screen.find(query(s)) return i and i:click() end,
+    function() local i = sf.screen.find(query(s)) return i and i:longClick() end,
+  }
+  for n, way in ipairs(ways) do
+    local ok, did = pcall(way)
+    if ok and did and recording(s) then return true end
+    sf.log.warn('voice message', 'way ' .. n .. ' did not record', tostring(did))
+  end
+  sf.speak('Recording did not start')
+  return false
+end
+
+-- Writes down an app gesture that did not work, for extras/gesture-report.lua. Only the app, the
+-- gesture and the reason: nothing from the screen.
+local doing
+local function report(why)
+  if not doing or not doing.pkg or doing.pkg == '' then return end
+  pcall(function()
+    local log, key = sf.storage.get('gesturelog', {}), doing.pkg .. '|' .. doing.slot .. '|' .. why
+    local e = log[key]
+    if not e then
+      local count, oldest = 0, nil
+      for k, x in pairs(log) do
+        count = count + 1
+        if not oldest or x.at < log[oldest].at then oldest = k end
+      end
+      if count >= 60 then log[oldest] = nil end
+      e = { app = doing.pkg, slot = doing.slot, what = doing.what, why = why, n = 0 }
+      log[key] = e
+    end
+    e.n, e.at = e.n + 1, os.time()
+    pcall(function() e.version = tostring(context():getPackageManager():getPackageInfo(doing.pkg, 0).versionName) end)
+    sf.storage.set('gesturelog', log)
+  end)
+end
+shell.report = report
+
+local function nameOf(s) return table.concat({ s.label or '', tostring(s.regex), s.field or '', s.kind or '' }, '|') end
+
+-- An action that the focused item, or one around it, offers to screen readers: { item, id }.
+-- "names" are beginnings, with | between them.
+local function offered(names)
+  local item = sf.screen.focused()
+  for _ = 1, 4 do
+    if not item then return nil end
+    for _, a in ipairs(item.actions or {}) do
+      for name in names:gmatch('[^|]+') do
+        if a.label and a.label:lower():sub(1, #name) == name:lower() then return { item = item, id = a.id } end
+      end
+    end
+    item = item:parent()
+  end
+end
+
+local function editing()
+  local item = sf.screen.focused()
+  return item ~= nil and item.editable == true
+end
+
+-- "seen" keeps the item that a test found, so that the tap after it needn't search again.
+local function met(tests, seen)
+  seen.name = nil
+  for _, t in ipairs(tests or {}) do
+    local item = t.test == 'item' and sf.screen.find(query(t)) or nil
+    local yes = item ~= nil
+    if yes then seen.name, seen.item = nameOf(t), item end
+    if t.test == 'action' then yes = offered(t.label) ~= nil elseif t.test == 'editing' then yes = editing() end
+    if t['not'] then yes = not yes end
+    if not yes then return false end
+  end
+  return true
+end
+
+local function runAction(id)
+  local a = ACTIONS[id]
+  if not a then sf.playSound('end') return end
+  local steps, i, seen = a.steps, 1, {}
+  local function skip(from)      -- next branch of the same if
+    local depth = 0
+    for j = from + 1, #steps do
+      local t = steps[j].type
+      if t == 'if' then depth = depth + 1
+      elseif t == 'end_if' then if depth == 0 then return j end depth = depth - 1
+      elseif depth == 0 and (t == 'else_if' or t == 'else') then return j end
+    end
+    return #steps
+  end
+  local function toEnd(from)
+    local j = from
+    repeat j = skip(j) until steps[j].type == 'end_if' or j >= #steps
+    return j
+  end
+  while i <= #steps do
+    local s = steps[i]
+    if s.type == 'if' then
+      local j = i
+      while true do
+        local b = steps[j]
+        if b.type == 'end_if' or b.type == 'else' then break end
+        if met(b.condition, seen) then break end
+        j = skip(j)
+      end
+      i = j
+    elseif s.type == 'else_if' or s.type == 'else' then i = toEnd(i)
+    elseif s.type == 'command' then sf.commands.run(s.command)
+    elseif s.type == 'wait' then
+      -- Goes on as soon as what comes next is there, instead of always waiting the whole time.
+      local after, left = steps[i + 1], math.min(s.ms or 0, 10000)
+      if after and after.type == 'tap' then left = math.min(left, 100) end      -- a tap waits for its item itself
+      while left > 0 do
+        sf.sleep(math.min(left, 100))
+        left = left - 100
+        if left > 0 and after and after.type == 'if' and met(after.condition, seen) then break end
+      end
+    elseif s.type == 'perform' then
+      local a = offered(s.label)
+      if not a or not a.item:perform(a.id) then report('action not offered: ' .. tostring(s.label)) sf.playSound('end') return end
+    elseif s.type == 'speak_text' then
+      sf.speak(s.text)
+      if tostring(s.text):lower():find('not found', 1, true) then       -- what it looked for, from the setup
+        local first
+        for _, x in ipairs(steps) do for _, t in ipairs(x.condition or {}) do first = first or t.label end end
+        report('button not found: ' .. tostring(first))
+      end
+    elseif s.type == 'tap' then
+      local item = seen.name == nameOf(s) and seen.item or sf.screen.waitFor(query(s), s.timeout or 3000, 100)
+      seen.name = nil
+      if not item then report('button not found: ' .. tostring(s.label)) sf.playSound('end') sf.speak('Button not found') return end
+      local name = item.contentDescription or item.text       -- say what was pressed
+      if not sf.screen.click(item) then report('click refused: ' .. tostring(s.label)) sf.playSound('end') return end
+      if name and name ~= '' and utf8.len(name) and utf8.len(name) <= 80 then sf.speak(name) end
+    elseif s.type == 'touch_hold' then
+      local start = s.record and record or hold
+      if not start(s) then report('hold failed: ' .. tostring(s.label)) sf.playSound('end') return end
+    end
+    i = i + 1
+  end
+end
+
 local voice = (function()
 -- One gesture records a voice message and the same one sends it; another cancels it.
 -- As his Jieshuo gesture does ("Record voice message", then "swipe up"), it moves to the button and
@@ -1104,9 +1390,13 @@ local function run(slot)
   local app = sf.app()
   local map = app and MAPS[SAME[app.package] or '']
   local what = map and map[slot]
-  if not what then return false end
+  if not what or sf.settings.get(SWITCH[app.package]) == false then return false end
   local mode = what:match('^RUN:voice%-message%.(.+)$')
   if mode then return voice.run(mode) end
+  local id = what:match('^DO:(.+)$')
+  if id then return runAction(id) end
   return sf.commands.run(what)
 end
-for _, slot in ipairs({ 'swipeLeftThenRight', 'swipeRightThenLeft' }) do sf.onCommand(slot, function() return run(slot) end) end
+for _, slot in ipairs({ 'swipeRightThenLeft', 'swipeLeftThenRight', 'swipeRightAndHold', 'swipeLeftAndHold', 'swipeUpAndHold', 'swipeDownAndHold', 'swipeUpThenRightAndHold', 'swipeUpThenLeftAndHold', 'swipeDownThenLeftAndHold', 'swipeDownThenRightAndHold', 'swipeLeftThenUp', 'swipeLeftThenDown', 'swipeRightThenDown', 'swipeDownThenLeft', 'swipeRightThenUp', 'swipeDownThenRight', 'swipeUpThenLeft', 'swipeUpThenRight', 'twoFingerDoubleTap', 'threeFingerSwipeUp', 'threeFingerSwipeDown', 'threeFingerSwipeLeft', 'threeFingerSwipeRight', 'fourFingerSwipeUp', 'fourFingerSwipeDown', 'fourFingerSwipeLeft', 'twoFingerDoubleTapAndHold' }) do sf.onCommand(slot, function() return run(slot) end) end
+sf.onCommand('options', function() window('Chat gestures') end)
+replaces({ 'suyog-whatsapp', 'suyog-messenger', 'suyog-telegram', 'suyog-viber', 'suyog-instagram' })

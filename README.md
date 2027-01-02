@@ -18,29 +18,35 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 | [Translator](suyog-translator.zip) | Swipe left then up, and every item you focus is read in your language, as the automatic translation of Jieshuo does. Over 110 languages, Nepali too. Uses Microsoft Translator, Google Cloud Translation or Google Gemini, with your own key. |
 | [Button names](suyog-button-names.zip) | Gives names to buttons that apps left without one. |
 | [Shortcut swipes](suyog-shortcut-swipes.lua) | Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or buttons you name yourself, as the shortcut gestures of Jieshuo do. |
-| [Fancy text reader](suyog-fancy-text.lua) | Reads fancy letters, such as 𝐇𝐞𝐥𝐥𝐨 or ⓗⓔⓛⓛⓞ, as plain letters. Nepali, Hindi and emoji stay as they are. |
-| [Fast volume speech](suyog-volume.lua) | Speaks the media, SandFly, ring and call volume at every step, at once. |
-| [Call media volume](suyog-call-volume.lua) | During a call, keep one or two fingers on the screen and press a volume key to change the media volume. |
-| [Call audio fix](suyog-call-audio.lua) | Keeps SandFly on the loudspeaker while a WhatsApp or Messenger call rings with the phone on vibrate. It answers nothing and changes no volume. |
-| [Gemini text reader](suyog-gemini-text.lua) | Reads the text in a picture or on the screen with Google Gemini and your own free key. Good with Nepali, Hindi, English and mixed text. |
-| [WhatsApp gestures](suyog-whatsapp.lua) | Swipes for voice messages and calls in WhatsApp and WhatsApp Business. |
-| [Messenger gestures](suyog-messenger.lua) | Swipes for voice messages, calls, microphone and speaker in Messenger. |
-| [Telegram gestures](suyog-telegram.lua) | Swipes for voice messages, reply, forward, edit and more in Telegram, Telegraph, Nekogram, OctoGram and other apps made from Telegram. |
-| [Viber gestures](suyog-viber.lua) | Swipes for voice messages in Viber, whose button can't be focused. |
-| [Instagram gestures](suyog-instagram.lua) | Swipes for voice messages in Instagram chats. |
+| [Text tools](suyog-text-tools.lua) | Reads fancy letters, such as 𝐇𝐞𝐥𝐥𝐨 or ⓗⓔⓛⓛⓞ, as plain letters, and reads the text in a picture or on the screen with Google Gemini and your own free key. Good with Nepali, Hindi, English and mixed text. |
+| [Call](suyog-call.lua) | Everything for calls and volume: every volume step spoken at once, music volume during a call, loud speech while a call rings, and mute with two fingers. |
+| [Chat gestures](suyog-chat-gestures.lua) | Swipes for voice messages, calls, reply, forward and more in WhatsApp, Messenger, Telegram and apps like it, Viber and Instagram. |
 | [Braille keyboard helper](suyog-braille-helper.lua) | For Advanced Braille Keyboard: what you type reaches every text box. When a box, such as in Chrome, didn't get it, the script puts it in and says Typed. Also for dialogs of SandFly and its scripts, and for fields that refuse it, such as the amount in banking apps. |
 
-The scripts work as soon as they are installed. Only the Gemini text reader and the Translator need a key, which they ask for the first time.
+Each script has **one entry in the SandFly menu**, with its name. It opens a window with a switch for each part. When you turn a switch on or off, SandFly says what it does. **What each option does** shows all of it as text. The same switches are on the script's page in SandFly settings, under **Settings**.
 
-In the chat scripts the phone vibrates once when a voice message is really being recorded. To turn that off, open the script's page, then **Settings**.
+The scripts work as soon as they are installed. Gemini, for Text tools, the Translator and Button names, needs a free key, which is asked for once.
 
-**Fast volume speech** turns off SandFly's own volume speech, which waits for the last press. Before you remove or turn off the script, run its command **Give volume speech back to SandFly**. Otherwise, set **Volume keys** > **Volume change feedback** back to **Speech** yourself.
+**From older versions**: Call took the place of Fast volume speech, Call media volume and Call audio fix. Text tools took the place of Fancy text reader and Gemini text reader. Chat gestures took the place of the five scripts for single apps. The new script turns the old ones off, and you can remove them.
 
-**Call media volume** holds SandFly's own volume one step below its loudest during a call, so that every press can be noticed, and puts it back after the call. Holding two fingers still for 5 seconds starts turning SandFly off, so lift them between presses, or use one finger.
+These scripts ask for the Java permission, except the Nepali Reader. SandFly has no other way for a script to see that a call is going on, to change its own volume setting, to play silence as an alarm sound, to take a picture of the screen, to see that an app is recording or to reach the fields that don't take text.
 
-To save battery, the call scripts do nothing until Android tells them that a call starts, and no script runs while the screen is off. Fast volume speech asks Android for the volume about 6 times a second, and more often for 5 seconds after a change.
+## Call
 
-These scripts ask for the Java permission, except the fancy text reader. SandFly has no other way for a script to see that a call is going on, to change its own volume setting, to play silence as an alarm sound, to take a picture of the screen, to see that an app is recording or to reach the fields that don't take text.
+| Switch | What it does |
+| --- | --- |
+| **Say every volume step** | Each press of a volume key is spoken at once: music, ring, SandFly, and during a call the call volume. |
+| **Music volume with a finger on the screen** | During a call, keep a finger on the screen and press a volume key to change the music volume. Without a finger, the keys change the call volume. |
+| **Loud speech while a call rings** | When a WhatsApp or Messenger call rings with the phone on vibrate, SandFly stays on the loudspeaker. It answers nothing and changes no volume. |
+| **Two-finger double tap to mute** | Off until you turn it on. During a call, double-tap with two fingers to mute your microphone, and again to unmute it. At other times the gesture does what it always does. |
+
+Mute presses the microphone button of the call screen. When another app is open, it mutes the microphone through Android instead, and turns it on again when the call ends. Some phones allow that only with Shizuku. SandFly says Muted or Unmuted only when the script could check it; otherwise it says that the button was pressed.
+
+Before you remove the script, turn off **Say every volume step**, so that SandFly speaks the volume itself again. Otherwise, set **Volume keys** > **Volume change feedback** back to **Speech** yourself.
+
+During a call, SandFly's own volume stays one step below its loudest, so that every press can be noticed, and goes back after the call. Holding two fingers still for 5 seconds starts turning SandFly off, so lift them between presses, or use one finger.
+
+To save battery, the ringing part does nothing until Android tells that a call comes, and no script runs while the screen is off. The volume is asked for about 6 times a second, and more often for 5 seconds after a change.
 
 ## Nepali Reader
 
@@ -50,11 +56,13 @@ Nepali mode is on once the script is installed. Open the SandFly menu and choose
 - **Copy the item you were on, as Unicode Nepali**
 - **Convert copied text to Unicode Nepali**: copy Preeti text in any app, then choose this. The result is copied and read.
 - **Old Nepali fonts** (automatic, always, off) and **Usual old font**
+- **Repair jumbled Unicode Nepali**: doubled, lost or misplaced signs are put right, in any app.
+- **Compare damaged text with the printed page**: some PDFs hold wrong letters, such as लमलि where मिति is printed. The phone recognizes the text on the screen, offline, and the script learns the right words from it for the whole document. Needs Android 11 or later.
 - **Copy a problem report**: the last 10 texts it changed, to send when something is read wrong. Read it before you send it.
 
 **Nepali mode on or off** and the two copy commands are also in **Commands** > **Scripts**, where you can give them a gesture.
 
-Unlike the NVDA add-on, it repairs the text the PDF app gives and does not open the PDF file, so very damaged PDFs are less exact. Tables and headings of PDFs are not added. Scanned PDFs have no text to read. This is the first version, not yet tried on many phones.
+Unlike the NVDA add-on, it repairs the text the PDF app gives and does not open the PDF file, so very damaged PDFs are less exact than on a computer. Tables and headings of PDFs are not added. Scanned PDFs have no text to read; use **Text tools** for them. It is new and not yet tried on many phones.
 
 License: GPL 2.0, as the add-on. The Nepali dictionary has its own license, in the zip.
 
@@ -83,11 +91,13 @@ It works by itself in every app. A button without a name gets one from, in this 
 
 1. The name you gave it: move to the button, then SandFly menu, **Button names**, **Name the button you were on**.
 2. The shared list, [button-names.json](button-names.json), which the script gets once a day.
-3. The name the app uses inside, in words, such as "Voice note" for `voice_note_btn`.
+3. A bundle of 1,500 names, [button-bundle.txt](button-bundle.txt), made from the names apps use inside, such as "Voice note" for `voice_note_btn`. For names that are not in it, rules turn the app's own name into words.
 4. The same icon seen before in any app.
-5. Google Gemini, which gets only the small pictures of the unnamed buttons, their place on the screen and the name of the app. It asks before the first time, and uses your own free Gemini key. At most 80 requests a day. Never from banking and wallet apps.
+5. Google Gemini, which gets only the small pictures of the unnamed buttons, their place on the screen and the name of the app. It asks you once, after you install the script, and works silently from then on. It uses your own free Gemini key, at most 80 requests a day, and never for banking and wallet apps.
 
-Names can be wrong. Be careful with buttons that send, pay or delete. To share the names you gave, choose **Copy my button names** in the same window and send them in an [issue](https://github.com/SuyogDhungel/sandfly-scripts/issues). Checked names then go to everyone.
+Names can be wrong. Be careful with buttons that send, pay or delete.
+
+**Share names**: choose **Copy my button names** in the same window and send them in an [issue](https://github.com/SuyogDhungel/sandfly-scripts/issues). Only names made of plain English words, by the app's own id, are copied, and none from banks. They then go to everyone.
 
 ## Shortcut swipes
 
@@ -120,9 +130,20 @@ Your own names come first, also in lists and calls. Capital or small letters mak
 
 The switch at the top of that window turns the swipes on or off. Except in a call, the swipes and your own buttons work only while the reading control is **Default**.
 
+**More in that window**
+
+- **Practice**: a swipe only says what it would press.
+- **Names for this app only**: the lists then hold names that count in the app you came from, before all others.
+- A name can also be an action that the app puts on an item, such as Reply.
+- **When no button is found**: choose what the swipe does then, such as scroll, next track or back.
+
+These four follow ideas of Smart Gestures by Adhikari Suman. The mute gesture of Call follows an idea of his Call Microphone.
+
 In banks and wallets that the script knows, it never presses OK, Accept, Continue and the like. **Shortcut swipes**, **How to use shortcut swipes** in the SandFly menu shows the help again.
 
-## Gemini text reader
+## Text tools
+
+**Read fancy letters as plain letters** works by itself. The rest is about reading pictures.
 
 **First use**
 
@@ -134,21 +155,23 @@ In banks and wallets that the script knows, it never presses OK, Accept, Continu
 
 - With focus on a picture, or another large item, it reads only the text in it.
 - Elsewhere, it lists the text on the screen, without the status bar. Double-tap a line to tap it on the screen. **Read all as one text** and **Copy all** are at the end of the list.
-- **Read text with Gemini** is also in the SandFly menu.
+- **Read the picture or screen with Gemini** is also in the SandFly menu, **Text tools**.
 - Without a key or internet, SandFly recognizes the text on the phone.
 
 **Change the gesture**
 
-1. In SandFly settings, open **Scripts**, then **Gemini text reader**.
+1. In SandFly settings, open **Scripts**, then **Text tools**.
 2. Under **Commands**, choose **Read text with Gemini**.
 3. Choose **Choose gesture** to pick one from a list, or **Perform gesture or keys** to make the gesture yourself.
 4. To stop using the old gesture, choose it in the same place, then choose **Remove**.
 
-**Change the key**: open SandFly's **Commands**, then **Scripts**, and give **Change Gemini key** a gesture or a place in the SandFly menu. Then run it.
+**Change the key**: SandFly menu, **Text tools**, **Change Gemini key**.
 
 **Privacy**: the picture, or the screen when no picture has focus, is sent to Google each time you use it. Don't use it on private things. The key stays on your phone, in SandFly's own Gemini key setting, so SandFly's Gemini features can use it too. If SandFly already has a Gemini key, the script uses that one.
 
 ## Chat gestures
+
+Turn off the apps you don't want in the SandFly menu, **Chat gestures**. The phone vibrates once when a voice message is really being recorded; that has a switch too.
 
 The gestures work only inside their apps. All use one finger unless it says otherwise. The apps must be in English, as the scripts find the buttons by name.
 
