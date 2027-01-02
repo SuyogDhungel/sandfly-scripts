@@ -474,7 +474,8 @@ function M.mute()
         sf.sleep(120)
         local _, state = button()
         now = state
-        if was ~= 'some' and now == not was then break end
+        if was == true and now == 'some' then now = false end       -- Unmute has become plain Mute
+        if was ~= 'some' and now == not was or was == 'some' and now == true then break end
       end
       if was ~= 'some' and now == not was then say(now) return end
       if was == 'some' and type(now) == 'boolean' then say(now) return end

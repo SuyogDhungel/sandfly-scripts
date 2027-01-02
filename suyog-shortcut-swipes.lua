@@ -499,8 +499,18 @@ local function edit()
       fresh()
       sf.speak(gone .. ' removed')
     end }
-    items[#items + 1] = { type = 'list', id = 'else' .. way, label = 'Swipe ' .. way .. ' when no button is found', items = M.otherwise, value = sf.storage.get('shortcutelse', {})[way] or '',
-      onChange = function(v) local all = sf.storage.get('shortcutelse', {}) all[way] = v ~= '' and v or nil sf.storage.set('shortcutelse', all) end }
+    local function other()
+      local now = sf.storage.get('shortcutelse', {})[way] or ''
+      for _, x in ipairs(M.otherwise) do if x.value == now then return 'Swipe ' .. way .. ' when no button is found: ' .. x.label end end
+    end
+    items[#items + 1] = { type = 'button', id = 'else' .. way, label = other(), onClick = function()
+      local v = sf.ui.choose('Swipe ' .. way .. ' when no button is found', M.otherwise)
+      if v == nil then return end
+      local all = sf.storage.get('shortcutelse', {})
+      all[way] = v ~= '' and v or nil
+      sf.storage.set('shortcutelse', all)
+      form:set('else' .. way, { label = other() })
+    end }
   end
   items[#items + 1] = { type = 'button', id = 'reset', label = 'Use the default names', onClick = function()
     if not sf.ui.confirm('Remove your own names, also those for single apps, and use the default ones?', { title = 'Shortcut buttons' }) then return end
