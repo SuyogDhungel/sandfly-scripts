@@ -63,9 +63,10 @@ License: GPL 2.0, as the add-on. The Nepali dictionary has its own license, in t
 2. Move through the screen. Each item is read in your language.
 3. Swipe left then up again to turn it off.
 
-It translates from any language into Nepali until you choose others: open the script's page, then **Settings**, or run **Choose the language to translate from** and **Choose the language to translate into** in **Commands** > **Scripts**. **Translate this item**, in the SandFly menu, translates one item without turning it on.
+It translates from any language into English until you choose others: open the script's page, then **Settings**, or run **Choose the language to translate from** and **Choose the language to translate into** in **Commands** > **Scripts**. **Translate this item**, in the SandFly menu, translates one item without turning it on.
 
 - All texts of a screen go to Gemini in one request, so most items are ready before you reach them. An item that isn't ready within 3.5 seconds is read as it is.
+- With English as the target, text that is English already is read at once and isn't sent. The list of English words is made from [wordfreq](https://github.com/rspeer/wordfreq) (CC BY-SA 4.0).
 - The free limit of Gemini is set by Google and can run out on a day with much use. The script then says so.
 - Nothing is sent from banking and wallet apps, password fields, or a field you type in, and numbers of four and more digits stay on the phone. Messages in other apps are sent while it is on. With a free key, Google may use what is sent to improve its products.
 - In **Settings** > **Translation service** you can choose the service of SandFly's own **Translation** settings instead, such as DeepL or on-device translation.
