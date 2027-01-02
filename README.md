@@ -59,10 +59,7 @@ License: GPL 2.0, as the add-on. The Nepali dictionary has its own license, in t
 
 ## Translator
 
-1. Swipe left then up. The first time, it tells you what is sent. Without a key it asks which service you want, and for your key:
-   - **Microsoft Translator**, fast: make a Translator resource with the free F0 tier at [portal.azure.com](https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation), then open **Keys and Endpoint**. Free up to 2 million characters a month. An Azure account usually needs a bank card.
-   - **Google Cloud Translation**, fast: needs a Google Cloud project with billing. Free up to 500,000 characters a month; the script stops at 450,000 of its own, so that it costs nothing.
-   - **Google Gemini**, slower: a free key without a card, at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+1. Swipe left then up. The first time, it tells you what is sent, and asks for your Gemini key unless SandFly has one, such as from the Gemini text reader. A free key, without a bank card, is at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 2. Move through the screen. Each item is read in your language.
 3. Swipe left then up again to turn it off.
 
@@ -71,6 +68,9 @@ It translates from any language into English until you choose others: open the s
 - All texts of a screen are sent together, so most items are ready before you reach them. An item that isn't ready within 3.5 seconds is read as it is.
 - It uses the fastest service that has a key, and the next one when that one doesn't answer. **Choose the translation service** and **Test the speed of the services** are in **Commands** > **Scripts**.
 - Keys stay on your phone, where SandFly keeps its own.
+- For more speed, add a key of another service with **Choose the translation service**:
+  - **Microsoft Translator**: make a Translator resource with the free F0 tier at [portal.azure.com](https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation), then open **Keys and Endpoint**. Free up to 2 million characters a month. An Azure account usually needs a bank card.
+  - **Google Cloud Translation**: needs a Google Cloud project with billing. Free up to 500,000 characters a month; the script stops at 450,000 of its own, so that it costs nothing.
 - With English as the target, text that is English already is read at once and isn't sent. The list of English words is made from [wordfreq](https://github.com/rspeer/wordfreq) (CC BY-SA 4.0).
 - The free limit of Gemini is set by Google and can run out on a day with much use. The script then says so.
 - Nothing is sent from banking and wallet apps, password fields, or a field you type in, and numbers of four and more digits stay on the phone. Messages in other apps are sent while it is on. With a free Gemini key, Google may use what is sent to improve its products.
