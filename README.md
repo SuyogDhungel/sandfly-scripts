@@ -15,6 +15,7 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 | Script | What it does |
 | --- | --- |
 | [Nepali Reader](suyog-nepali-reader.zip) | Reads Preeti, Kantipur, Sagarmatha, Himali, PCS Nepali, Kruti Dev and other old fonts as proper Nepali, and repairs jumbled Nepali from PDFs. The [Nepali Reader](https://github.com/SuyogDhungel/nepaliReader) add-on of NVDA, for SandFly. Works offline. |
+| [Translator](suyog-translator.zip) | Swipe left then up, and every item you focus is read in your language, as the automatic translation of Jieshuo does. Over 110 languages, Nepali too. Uses Google Gemini and your own free key. |
 | [Shortcut swipes](suyog-shortcut-swipes.lua) | Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or buttons you name yourself, as the shortcut gestures of Jieshuo do. |
 | [Fancy text reader](suyog-fancy-text.lua) | Reads fancy letters, such as 𝐇𝐞𝐥𝐥𝐨 or ⓗⓔⓛⓛⓞ, as plain letters. Nepali, Hindi and emoji stay as they are. |
 | [Fast volume speech](suyog-volume.lua) | Speaks the media, SandFly, ring and call volume at every step, at once. |
@@ -28,7 +29,7 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 | [Instagram gestures](suyog-instagram.lua) | Swipes for voice messages in Instagram chats. |
 | [Braille keyboard helper](suyog-braille-helper.lua) | For Advanced Braille Keyboard: typing in SandFly's own dialogs, and in fields that don't take its text, such as the amount in banking apps. |
 
-The scripts work as soon as they are installed. Only the Gemini text reader needs a key, which it asks for the first time.
+The scripts work as soon as they are installed. Only the Gemini text reader and the Translator need a key, which they ask for the first time.
 
 In the chat scripts the phone vibrates once when a voice message is really being recorded. To turn that off, open the script's page, then **Settings**.
 
@@ -55,6 +56,19 @@ Nepali mode is on once the script is installed. Open the SandFly menu and choose
 Unlike the NVDA add-on, it repairs the text the PDF app gives and does not open the PDF file, so very damaged PDFs are less exact. Tables and headings of PDFs are not added. Scanned PDFs have no text to read. This is the first version, not yet tried on many phones.
 
 License: GPL 2.0, as the add-on. The Nepali dictionary has its own license, in the zip.
+
+## Translator
+
+1. Swipe left then up. The first time, it tells you what is sent, and asks for a Gemini key unless SandFly has one. A free key is at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+2. Move through the screen. Each item is read in your language.
+3. Swipe left then up again to turn it off.
+
+It translates from any language into Nepali until you choose others: open the script's page, then **Settings**, or run **Choose the language to translate from** and **Choose the language to translate into** in **Commands** > **Scripts**. **Translate this item**, in the SandFly menu, translates one item without turning it on.
+
+- All texts of a screen go to Gemini in one request, so most items are ready before you reach them. An item that isn't ready within 3.5 seconds is read as it is.
+- The free limit of Gemini is set by Google and can run out on a day with much use. The script then says so.
+- Nothing is sent from banking and wallet apps, password fields, or a field you type in, and numbers of four and more digits stay on the phone. Messages in other apps are sent while it is on. With a free key, Google may use what is sent to improve its products.
+- In **Settings** > **Translation service** you can choose the service of SandFly's own **Translation** settings instead, such as DeepL or on-device translation.
 
 ## Shortcut swipes
 
