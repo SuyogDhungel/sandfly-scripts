@@ -2,25 +2,28 @@ local manifest = {
   id = 'suyog-braille-helper',
   name = 'Braille keyboard helper',
   author = 'Suyog Dhungel',
-  version = '2',
+  version = '3',
   minApiVersion = 8,
   testedApiVersion = 10,
-  description = 'Lets Advanced Braille Keyboard type in dialogs of SandFly, and puts text into fields that do not take it, such as the amount in banking apps.',
+  description = 'For Advanced Braille Keyboard: what you type reaches every text box, also in web pages and in dialogs of SandFly, and fields that refuse it, such as the amount in banking apps.',
   homepage = 'https://github.com/SuyogDhungel/sandfly-scripts',
-  permissions = { 'screen', 'actions', 'speech', 'input', 'clipboard', 'dialogs', 'java' },
+  permissions = { 'screen', 'actions', 'speech', 'input', 'clipboard', 'dialogs', 'system', 'java' },
   commands = {
     { id = 'type', title = 'Type into this field', menu = true },
   },
 }
 
 local shell = {}
+local typing
+shell.box = function() typing.run() end
 local dialogs = (function()
 -- Small dialogs of SandFly itself, such as a script's question, are windows of the same kind as
 -- the full-screen area of Advanced Braille Keyboard, and lie on top of it. Such a dialog also takes
 -- the touches beside it, so the keyboard gets none, and Android doesn't even list it as shown.
 -- While such a keyboard is open for a text box in a dialog, this moves the dialog to the edge of
 -- the screen and lets touches beside it through. The text box keeps the cursor. When the
--- keyboard closes, the dialog comes back. Dialogs of other apps are never on top of the keyboard.
+-- keyboard closes, the dialog comes back. As long as a dialog takes all touches, Android hides the
+-- keyboard below it from every service, so that is turned off as soon as its text box has the cursor. Dialogs of other apps are never on top of the keyboard.
 local M = {}
 local SERVICE = 'io.github.aaron_gh.sandfly.screenreader.SandFlyService'
 local OVERLAY, KEYBOARD_WINDOW, OVERLAY_WINDOW = 2032, 2, 4
@@ -87,7 +90,7 @@ end
 local function away(s, view, params)
   local screen = s:getResources():getDisplayMetrics()
   moved = { view = view, params = params, missing = 0,
-    was = { x = params.x, y = params.y, width = params.width, gravity = params.gravity, flags = params.flags } }
+    was = { x = params.x, y = params.y, width = params.width, gravity = params.gravity, flags = params.flags | NOT_MODAL } }
   -- It keeps its size, as a text box without any would lose the cursor, and two points stay on
   -- the screen, as Android takes the cursor from a window that isn't shown.
   apply(s, view, params, { x = screen.widthPixels - 2, y = 0, width = math.max(view:getWidth(), 200), gravity = TOP_LEFT,
@@ -111,7 +114,7 @@ end
 local function look()
   local s = service()
   local package = keyboardPackage(s)
-  if not moved and not braille(package) then return end
+  if not moved and not braille(package) then return false end
   local view, params = dialog()
   if moved then
     if not view or view ~= moved.view and tostring(view) ~= tostring(moved.view) then
@@ -122,7 +125,11 @@ local function look()
       if moved.missing >= (moved.seen and 2 or 5) then back(s) note('dialog back') end
     end
   elseif view then
-    local shown = shownFor(view)
+    if params.flags & NOT_MODAL == 0 then
+      apply(s, view, params, { flags = params.flags | NOT_MODAL })
+      note('dialog with a text box')
+    end
+    local shown = listed(s, package) or shownFor(view)
     note('dialog, keyboard shown ' .. tostring(shown) .. ', listed ' .. tostring(listed(s, package)))
     -- "opening": a tool of his has just asked for the keyboard here itself.
     if shown or shell and shell.opening then
@@ -130,14 +137,16 @@ local function look()
       away(s, view, params) note('dialog moved away')
     end
   end
+  return view ~= nil
 end
 
 function M.start()
-  local warned
+  local warned, near
   sf.run(function()
     while not M.stopped do
-      sf.sleep(300)
+      sf.sleep(near and not moved and 100 or 300)
       local ok, why = pcall(look)
+      near = ok and why
       if not ok and not warned then warned = true note('error ' .. tostring(why)) sf.log.warn('braille-dialogs', tostring(why)) end
     end
   end)
@@ -152,7 +161,7 @@ end
 return M
 end)()
 
-local typing = (function()
+typing = (function()
 -- Some fields, such as the amount in banking and wallet apps, don't take what a Braille keyboard
 -- types. This asks for the text in a plain box, where the keyboard always works. Then it clears
 -- the field completely and pastes the text. If an app refuses to paste, it sets the text directly.
@@ -207,8 +216,8 @@ local function took(f, want, number)
 end
 
 local function settled(f, want, number)
-  for _ = 1, 6 do
-    sf.sleep(100)
+  for _ = 1, 10 do
+    sf.sleep(60)
     if took(f, want, number) then return true end
   end
   return false
@@ -223,7 +232,7 @@ end
 local function clear(f)
   if contents(f) == '' and not f.password then return end
   f:setText('')
-  sf.sleep(150)
+  sf.sleep(80)
   local now = f:refresh() or f
   local left = contents(now)
   if left ~= '' then now:setSelection(0, utf8.len(left) or #left) sf.sleep(60) end   -- pasting then replaces it
@@ -231,8 +240,25 @@ end
 
 local function paste(f, text)
   sf.clipboard.set(text)
-  sf.sleep(100)
+  sf.sleep(40)
   return f:perform('paste')
+end
+
+local function letters(text)
+  local c = service():getInputMethod():getCurrentInputConnection()
+  for _, code in utf8.codes(text) do
+    c:commitText(utf8.char(code), 1, nil)
+    sf.sleep(15)
+  end
+end
+
+-- Only with Shizuku running.
+local function keys(text)
+  if sf.system.shizuku() ~= 'ready' then return end
+  local list = {}
+  for d in text:gmatch('.') do list[#list + 1] = d == '.' and 'KEYCODE_PERIOD' or 'KEYCODE_' .. d end
+  sf.keys.press(list)
+  sf.sleep(300)
 end
 
 -- The app's own number pad: a button for each digit. Without a text, whether there is one.
@@ -314,7 +340,7 @@ local function ask(f)
       pcall(openKeyboard)
       local before, opened, shut = form:get('text'), false, 0
       while not done and not form.closed do
-        sf.sleep(200)
+        sf.sleep(100)
         if keyboardOpen() then opened, shut = true, 0
         elseif opened then
           shut = shut + 1
@@ -336,7 +362,7 @@ local function work()
   end
   local text, auto = ask(f)
   if not text or text == '' then return end
-  sf.sleep(500)                                   -- the app's window is back
+  sf.sleep(300)                                   -- the app's window is back
   if not f then
     text = amount(text)
     if text:match('^[%d.]+$') and pad(text) then sf.speak('Pressed ' .. #text .. ' keys. Please check')
@@ -364,6 +390,9 @@ local function work()
     pcall(clear, f:refresh() or f)
     pcall(f.setText, f, text)
   end
+  -- As a keyboard types it, letter by letter, for boxes that only listen to a keyboard; then real keys.
+  if not settled(f, text, number) then pcall(clear, f:refresh() or f) pcall(letters, text) end
+  if number and not settled(f, text, number) then pcall(clear, f:refresh() or f) pcall(keys, text) end
   if settled(f, text, number) then
     sf.speak('The field now has ' .. contents(f:refresh() or f))
     return
@@ -402,7 +431,204 @@ end
 return M
 end)()
 
+local every = (function()
+-- Advanced Braille Keyboard keeps what is typed in its own full screen and gives it to the text box
+-- when it closes. In some boxes (web pages, pop-ups, some apps) nothing arrives then. The keyboard
+-- keeps such a text and offers it in its recovery window the next time a box is entered. So after
+-- each closing this looks whether the box has changed. If not, it enters the box again and presses
+-- "Commit lost text". A box that has taken nothing twice is typed into through the plain box of
+-- type-text.lua from then on. It never reads, keeps or writes down what is typed.
+local M = {}
+local P = 'io.github.aaron_gh.sandfly.screenreader.'
+local KEYBOARD, OVERLAY, INPUT = 2, 4, 1
+local FOCUS, CLICK = 1, 16
+
+local function service() return java.import(P .. 'SandFlyService'):getInstance() end
+local function now() return java.import('android.os.SystemClock'):uptimeMillis() end
+local function isBraille(package)
+  package = tostring(package or '')
+  return package:match('^abk%.') ~= nil or package:match('^zendalona%.abk') ~= nil
+end
+local function chosen()
+  local ok, id = pcall(function()
+    return java.import('android.provider.Settings$Secure'):getString(service():getContentResolver(), 'default_input_method')
+  end)
+  return ok and isBraille(id)
+end
+
+-- For the focus report: the kind of box and what happened, never a text. Nothing from banks.
+local function note(f, text)
+  if not shell or shell.money and f and shell.money(f.package) then return end
+  shell.keyboard = shell.keyboard or {}
+  table.insert(shell.keyboard, 'typing ' .. (f and f.key .. ' ' or '') .. text)
+  if #shell.keyboard > 30 then table.remove(shell.keyboard, 1) end
+end
+
+-- Whether the keyboard is open, and the button of its recovery window. Its own words, in English.
+local function look()
+  local open, button = false, nil
+  local list = service():getWindows()
+  for i = 0, list:size() - 1 do
+    local w = list:get(i)
+    local kind = w:getType()
+    if kind == KEYBOARD or kind == OVERLAY then
+      local root = w:getRoot()
+      if root and isBraille(root:getPackageName()) then
+        open = true
+        local ok, found = pcall(function()
+          local l = root:findAccessibilityNodeInfosByText('Commit lost text')
+          return l:size() > 0 and l:get(0) or nil
+        end)
+        if ok and found then button = found end
+      end
+    end
+  end
+  return open, button
+end
+
+local function press(node)
+  for _ = 1, 4 do
+    if not node then return false end
+    if node:isClickable() then return node:performAction(CLICK) end
+    node = node:getParent()
+  end
+  return false
+end
+
+local function contents(node)
+  if not node:refresh() then return nil end
+  if node:isShowingHintText() then return '' end
+  return tostring(node:getText() or '')
+end
+
+local function field()
+  local node = service():findFocus(INPUT)
+  if not node or not node:isEditable() then return nil end
+  local package, class = tostring(node:getPackageName()), tostring(node:getClassName()):match('[^.]+$')
+  local id = node:getViewIdResourceName()
+  return { node = node, package = package, was = contents(node), at = now(),
+    key = package .. '|' .. tostring(id or class), known = id ~= nil }
+end
+
+local changed = -1                                -- when a text last changed anywhere
+local function arrived(f)
+  if changed >= f.at then return true end
+  local ok, text = pcall(contents, f.node)
+  return ok and text ~= nil and text ~= f.was
+end
+local function wait(f, ms)
+  local ends = now() + ms
+  repeat
+    if arrived(f) then return true end
+    sf.sleep(60)
+  until now() > ends
+  return arrived(f)
+end
+
+local function hide()
+  local keyboard = service():getSoftKeyboardController()
+  pcall(function() keyboard:setShowMode(1) end)
+  sf.sleep(300)
+  keyboard:setShowMode(0)                         -- as it was: it opens by itself again
+end
+
+local function box()
+  if shell and shell.box then return shell.box() end
+  local core = shell and shell.current and shell.current()
+  return core and core.tool and core.tool('type-text')
+end
+
+local failures, busy = {}, false
+local function rescue(f)
+  if not pcall(contents, f.node) or contents(f.node) == nil then
+    local again = field()
+    if not again or again.key ~= f.key then note(f, 'box gone') return end
+    f.node = again.node
+  end
+  f.node:performAction(FOCUS)
+  f.node:performAction(CLICK)
+  local began, opened, button = now(), nil, nil
+  repeat
+    sf.sleep(60)
+    local open
+    open, button = look()
+    if open and not opened then opened = now() end
+  until button or opened and now() - opened > 500 or now() - began > 1600
+  if button then
+    f.at = now()
+    press(button)
+    if wait(f, 1500) then
+      note(f, 'rescued in ' .. now() - began .. ' ms')
+      failures[f.key] = nil
+      sf.speak('Typed')
+      return
+    end
+    note(f, 'lost text was not taken')
+    failures[f.key] = { 2, now() }
+  else
+    if opened then hide() end
+    note(f, 'nothing to rescue')
+    -- Someone who only looked into the box closes it sooner. Two long tries within three minutes count.
+    local before = failures[f.key]
+    local n = before and now() - before[2] < 180000 and before[1] or 0
+    failures[f.key] = { n + (f.long and 1 or 0), now() }
+  end
+  if failures[f.key][1] >= 2 then
+    failures[f.key] = nil
+    sf.speak('This box does not take Braille typing. Type it here')
+    sf.sleep(300)
+    box()
+  elseif f.long then sf.speak('Nothing was typed') end
+end
+
+local watching = false
+local function watch()
+  if watching or busy or M.stopped then return end
+  watching = true
+  sf.run(function()
+    local ok, why = pcall(function()
+      local f, open, left, shut = nil, look(), 14, 0
+      while open or left > 0 do
+        if open then
+          if not f then f = field() left = 0 end
+        elseif f then break
+        else left = left - 1 end
+        sf.sleep(f and 120 or 100)
+        open = look()
+        if not open and f then sf.sleep(80) open = look() end      -- a short gap isn't a closing
+        if M.stopped then return end
+      end
+      if not f or shell and shell.opening then return end
+      local open_for = now() - f.at
+      if wait(f, 600) then
+        failures[f.key] = nil
+        return
+      end
+      if open_for < 1200 then return end          -- opened and closed at once
+      f.long = open_for > 3000
+      busy = true
+      rescue(f)
+    end)
+    watching, busy = false, false
+    if not ok then sf.log.warn('braille-typing', tostring(why)) note(nil, 'error ' .. tostring(why):sub(1, 120)) end
+  end)
+end
+
+function M.start()
+  local function entered(e) if e.node and e.node.editable and chosen() then watch() end end
+  local stops = {
+    sf.onTextChange(function() changed = now() end),
+    sf.onInputFocus(entered), sf.onClick(entered),
+    sf.onWindowChange(function() if chosen() then watch() end end),
+  }
+  M.stop = function() M.stopped = true for _, f in ipairs(stops) do pcall(f) end end
+end
+
+return M
+end)()
+
 sf.onCommand('type', function() typing.run() end)
 sf.onActions(function(item) return typing.actions(item) end)
 dialogs.start()
 typing.start()
+every.start()

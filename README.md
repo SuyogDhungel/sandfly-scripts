@@ -27,7 +27,7 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 | [Telegram gestures](suyog-telegram.lua) | Swipes for voice messages, reply, forward, edit and more in Telegram, Telegraph, Nekogram, OctoGram and other apps made from Telegram. |
 | [Viber gestures](suyog-viber.lua) | Swipes for voice messages in Viber, whose button can't be focused. |
 | [Instagram gestures](suyog-instagram.lua) | Swipes for voice messages in Instagram chats. |
-| [Braille keyboard helper](suyog-braille-helper.lua) | For Advanced Braille Keyboard: typing in SandFly's own dialogs, and in fields that don't take its text, such as the amount in banking apps. |
+| [Braille keyboard helper](suyog-braille-helper.lua) | For Advanced Braille Keyboard: what you type reaches every text box. When a box, such as in Chrome, didn't get it, the script puts it in and says Typed. Also for dialogs of SandFly and its scripts, and for fields that refuse it, such as the amount in banking apps. |
 
 The scripts work as soon as they are installed. Only the Gemini text reader and the Translator need a key, which they ask for the first time.
 
