@@ -15,7 +15,7 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 | Script | What it does |
 | --- | --- |
 | [Nepali Reader](suyog-nepali-reader.zip) | Reads Preeti, Kantipur, Sagarmatha, Himali, PCS Nepali, Kruti Dev and other old fonts as proper Nepali, and repairs jumbled Nepali from PDFs. The [Nepali Reader](https://github.com/SuyogDhungel/nepaliReader) add-on of NVDA, for SandFly. Works offline. |
-| [Translator](suyog-translator.zip) | Swipe left then up, and every item you focus is read in your language, as the automatic translation of Jieshuo does. Over 110 languages, Nepali too. Uses Google Gemini and your own free key. |
+| [Translator](suyog-translator.zip) | Swipe left then up, and every item you focus is read in your language, as the automatic translation of Jieshuo does. Over 110 languages, Nepali too. Uses Microsoft Translator, Google Cloud Translation or Google Gemini, with your own key. |
 | [Shortcut swipes](suyog-shortcut-swipes.lua) | Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or buttons you name yourself, as the shortcut gestures of Jieshuo do. |
 | [Fancy text reader](suyog-fancy-text.lua) | Reads fancy letters, such as 𝐇𝐞𝐥𝐥𝐨 or ⓗⓔⓛⓛⓞ, as plain letters. Nepali, Hindi and emoji stay as they are. |
 | [Fast volume speech](suyog-volume.lua) | Speaks the media, SandFly, ring and call volume at every step, at once. |
@@ -59,16 +59,21 @@ License: GPL 2.0, as the add-on. The Nepali dictionary has its own license, in t
 
 ## Translator
 
-1. Swipe left then up. The first time, it tells you what is sent, and asks for a Gemini key unless SandFly has one. A free key is at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+1. Swipe left then up. The first time, it tells you what is sent. Without a key it asks which service you want, and for your key:
+   - **Microsoft Translator**, fast: make a Translator resource with the free F0 tier at [portal.azure.com](https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation), then open **Keys and Endpoint**. Free up to 2 million characters a month. An Azure account usually needs a bank card.
+   - **Google Cloud Translation**, fast: needs a Google Cloud project with billing. Free up to 500,000 characters a month; the script stops at 450,000 of its own, so that it costs nothing.
+   - **Google Gemini**, slower: a free key without a card, at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 2. Move through the screen. Each item is read in your language.
 3. Swipe left then up again to turn it off.
 
 It translates from any language into English until you choose others: open the script's page, then **Settings**, or run **Choose the language to translate from** and **Choose the language to translate into** in **Commands** > **Scripts**. **Translate this item**, in the SandFly menu, translates one item without turning it on.
 
-- All texts of a screen go to Gemini in one request, so most items are ready before you reach them. An item that isn't ready within 3.5 seconds is read as it is.
+- All texts of a screen are sent together, so most items are ready before you reach them. An item that isn't ready within 3.5 seconds is read as it is.
+- It uses the fastest service that has a key, and the next one when that one doesn't answer. **Choose the translation service** and **Test the speed of the services** are in **Commands** > **Scripts**.
+- Keys stay on your phone, where SandFly keeps its own.
 - With English as the target, text that is English already is read at once and isn't sent. The list of English words is made from [wordfreq](https://github.com/rspeer/wordfreq) (CC BY-SA 4.0).
 - The free limit of Gemini is set by Google and can run out on a day with much use. The script then says so.
-- Nothing is sent from banking and wallet apps, password fields, or a field you type in, and numbers of four and more digits stay on the phone. Messages in other apps are sent while it is on. With a free key, Google may use what is sent to improve its products.
+- Nothing is sent from banking and wallet apps, password fields, or a field you type in, and numbers of four and more digits stay on the phone. Messages in other apps are sent while it is on. With a free Gemini key, Google may use what is sent to improve its products.
 - In **Settings** > **Translation service** you can choose the service of SandFly's own **Translation** settings instead, such as DeepL or on-device translation.
 
 ## Shortcut swipes
