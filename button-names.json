@@ -1,0 +1,23 @@
+{
+ "com.whatsapp": {
+  "contact_photo_view": "View profile"
+ },
+ "com.whatsapp.w4b": {
+  "contact_photo_view": "View profile"
+ },
+ "com.f1soft.esewa": {
+  "lottieMoreIcon": "More settings",
+  "userImageview": "User information"
+ },
+ "com.truecaller": {
+  "action_primary": "Voice call"
+ },
+ "com.cricbuzz.android": {
+  "img_arrow_bowler": "Bowler",
+  "img_arrow_strick_batsmen": "Striker",
+  "img_arrow_non_strick_batsmen": "Non-striker"
+ },
+ "sinet.startup.inDriver": {
+  "passenger_live_sharing_button": "Share live location"
+ }
+}

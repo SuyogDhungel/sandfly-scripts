@@ -16,6 +16,7 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 | --- | --- |
 | [Nepali Reader](suyog-nepali-reader.zip) | Reads Preeti, Kantipur, Sagarmatha, Himali, PCS Nepali, Kruti Dev and other old fonts as proper Nepali, and repairs jumbled Nepali from PDFs. The [Nepali Reader](https://github.com/SuyogDhungel/nepaliReader) add-on of NVDA, for SandFly. Works offline. |
 | [Translator](suyog-translator.zip) | Swipe left then up, and every item you focus is read in your language, as the automatic translation of Jieshuo does. Over 110 languages, Nepali too. Uses Microsoft Translator, Google Cloud Translation or Google Gemini, with your own key. |
+| [Button names](suyog-button-names.zip) | Gives names to buttons that apps left without one. |
 | [Shortcut swipes](suyog-shortcut-swipes.lua) | Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or buttons you name yourself, as the shortcut gestures of Jieshuo do. |
 | [Fancy text reader](suyog-fancy-text.lua) | Reads fancy letters, such as 𝐇𝐞𝐥𝐥𝐨 or ⓗⓔⓛⓛⓞ, as plain letters. Nepali, Hindi and emoji stay as they are. |
 | [Fast volume speech](suyog-volume.lua) | Speaks the media, SandFly, ring and call volume at every step, at once. |
@@ -75,6 +76,18 @@ It translates from any language into English until you choose others: open the s
 - The free limit of Gemini is set by Google and can run out on a day with much use. The script then says so.
 - Nothing is sent from banking and wallet apps, password fields, or a field you type in, and numbers of four and more digits stay on the phone. Messages in other apps are sent while it is on. With a free Gemini key, Google may use what is sent to improve its products.
 - In **Settings** > **Translation service** you can choose the service of SandFly's own **Translation** settings instead, such as DeepL or on-device translation.
+
+## Button names
+
+It works by itself in every app. A button without a name gets one from, in this order:
+
+1. The name you gave it: move to the button, then SandFly menu, **Name this button**.
+2. The shared list, [button-names.json](button-names.json), which the script gets once a day.
+3. The name the app uses inside, in words, such as "Voice note" for `voice_note_btn`.
+4. The same icon seen before in any app.
+5. Google Gemini, which gets only the small pictures of the unnamed buttons, their place on the screen and the name of the app. It asks before the first time, and uses your own free Gemini key. At most 80 requests a day. Never from banking and wallet apps.
+
+Names can be wrong. Be careful with buttons that send, pay or delete. To share the names you gave, run **Copy my button names** in **Commands** > **Scripts** and send them in an [issue](https://github.com/SuyogDhungel/sandfly-scripts/issues). Checked names then go to everyone.
 
 ## Shortcut swipes
 

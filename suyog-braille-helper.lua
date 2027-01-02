@@ -2,7 +2,7 @@ local manifest = {
   id = 'suyog-braille-helper',
   name = 'Braille keyboard helper',
   author = 'Suyog Dhungel',
-  version = '3',
+  version = '4',
   minApiVersion = 8,
   testedApiVersion = 10,
   description = 'For Advanced Braille Keyboard: what you type reaches every text box, also in web pages and in dialogs of SandFly, and fields that refuse it, such as the amount in banking apps.',
@@ -10,12 +10,18 @@ local manifest = {
   permissions = { 'screen', 'actions', 'speech', 'input', 'clipboard', 'dialogs', 'system', 'java' },
   commands = {
     { id = 'type', title = 'Type into this field', menu = true },
+    { id = 'log', title = 'Copy the typing log' },
   },
 }
 
 local shell = {}
 local typing
 shell.box = function() typing.run() end
+function shell.money(p)
+  p = tostring(p):lower()
+  for _, w in ipairs({ 'bank', 'wallet', 'esewa', 'khalti', 'pay', 'finance', 'otp', 'password' }) do if p:find(w) then return true end end
+  return false
+end
 local dialogs = (function()
 -- Small dialogs of SandFly itself, such as a script's question, are windows of the same kind as
 -- the full-screen area of Advanced Braille Keyboard, and lie on top of it. Such a dialog also takes
@@ -172,6 +178,8 @@ local M = {}
 local SERVICE = 'io.github.aaron_gh.sandfly.screenreader.SandFlyService'
 
 local function service() return java.import(SERVICE):getInstance() end
+
+local function log(text) if shell and shell.typed then shell.typed(text) end end
 
 local function contents(f)
   local t = f.text or ''
@@ -385,19 +393,23 @@ local function work()
     sf.speak('Typed. Please check')
     return
   end
+  local how = 'pasted'
   pcall(paste, f, text)
   if not settled(f, text, number) then
     pcall(clear, f:refresh() or f)
     pcall(f.setText, f, text)
+    how = 'set as the contents'
   end
   -- As a keyboard types it, letter by letter, for boxes that only listen to a keyboard; then real keys.
-  if not settled(f, text, number) then pcall(clear, f:refresh() or f) pcall(letters, text) end
-  if number and not settled(f, text, number) then pcall(clear, f:refresh() or f) pcall(keys, text) end
+  if not settled(f, text, number) then pcall(clear, f:refresh() or f) pcall(letters, text) how = 'letter by letter' end
+  if number and not settled(f, text, number) then pcall(clear, f:refresh() or f) pcall(keys, text) how = 'with real keys' end
   if settled(f, text, number) then
+    log('plain box: typed, ' .. how)
     sf.speak('The field now has ' .. contents(f:refresh() or f))
     return
   end
-  if number and pad(text) then sf.speak('Pressed ' .. #text .. ' keys. Please check') return end
+  if number and pad(text) then log('plain box: pressed the number pad of the app') sf.speak('Pressed ' .. #text .. ' keys. Please check') return end
+  log('plain box: NOT typed in any way')
   local now = f:refresh()
   local left = now and not now.password and contents(now) or ''
   sf.speak('This field did not take the text. ' .. (left ~= '' and 'It has ' .. left or 'It is empty'))
@@ -437,7 +449,8 @@ local every = (function()
 -- keeps such a text and offers it in its recovery window the next time a box is entered. So after
 -- each closing this looks whether the box has changed. If not, it enters the box again and presses
 -- "Commit lost text". A box that has taken nothing twice is typed into through the plain box of
--- type-text.lua from then on. It never reads, keeps or writes down what is typed.
+-- type-text.lua from then on. It never keeps or writes down what is typed. What happened with each
+-- box is logged: when, which box, and how the text got in or why not. Copied from the SandFly menu.
 local M = {}
 local P = 'io.github.aaron_gh.sandfly.screenreader.'
 local KEYBOARD, OVERLAY, INPUT = 2, 4, 1
@@ -456,13 +469,18 @@ local function chosen()
   return ok and isBraille(id)
 end
 
--- For the focus report: the kind of box and what happened, never a text. Nothing from banks.
+-- The log: the last 200 lines, without any text. For a bank or wallet only that it was one.
 local function note(f, text)
-  if not shell or shell.money and f and shell.money(f.package) then return end
-  shell.keyboard = shell.keyboard or {}
-  table.insert(shell.keyboard, 'typing ' .. (f and f.key .. ' ' or '') .. text)
-  if #shell.keyboard > 30 then table.remove(shell.keyboard, 1) end
+  local line = (f and ((shell and shell.money and shell.money(f.package)) and 'bank or wallet app ' or f.key .. f.kind .. ' ') or '') .. text
+  pcall(function()
+    local all = sf.storage.get('typing.log') or {}
+    all[#all + 1] = os.date('%d %b %H:%M:%S ') .. line
+    while #all > 200 do table.remove(all, 1) end
+    sf.storage.set('typing.log', all)
+  end)
+  if shell and shell.log then pcall(shell.log, 'typing', line) end
 end
+if shell then shell.typed = function(text) note(nil, text) end end
 
 -- Whether the keyboard is open, and the button of its recovery window. Its own words, in English.
 local function look()
@@ -501,13 +519,30 @@ local function contents(node)
   return tostring(node:getText() or '')
 end
 
+-- What sort of box it is, such as "(EditText, number, in a web page)".
+local function kindOf(node, class)
+  local out = { class }
+  pcall(function()
+    local kind = node:getInputType() & 15
+    if node:isPassword() then out[#out + 1] = 'password' elseif kind == 2 or kind == 3 then out[#out + 1] = 'number' elseif kind == 0 then out[#out + 1] = 'no input type' end
+    if node:isMultiLine() then out[#out + 1] = 'many lines' end
+    local up = node:getParent()
+    for _ = 1, 15 do
+      if not up then break end
+      if tostring(up:getClassName()):find('WebView') then out[#out + 1] = 'in a web page' break end
+      up = up:getParent()
+    end
+  end)
+  return ' (' .. table.concat(out, ', ') .. ')'
+end
+
 local function field()
   local node = service():findFocus(INPUT)
   if not node or not node:isEditable() then return nil end
   local package, class = tostring(node:getPackageName()), tostring(node:getClassName()):match('[^.]+$')
   local id = node:getViewIdResourceName()
   return { node = node, package = package, was = contents(node), at = now(),
-    key = package .. '|' .. tostring(id or class), known = id ~= nil }
+    key = package .. '|' .. tostring(id or class), kind = kindOf(node, class) }
 end
 
 local changed = -1                                -- when a text last changed anywhere
@@ -542,7 +577,7 @@ local failures, busy = {}, false
 local function rescue(f)
   if not pcall(contents, f.node) or contents(f.node) == nil then
     local again = field()
-    if not again or again.key ~= f.key then note(f, 'box gone') return end
+    if not again or again.key ~= f.key then note(f, 'the box is gone') return end
     f.node = again.node
   end
   f.node:performAction(FOCUS)
@@ -558,16 +593,16 @@ local function rescue(f)
     f.at = now()
     press(button)
     if wait(f, 1500) then
-      note(f, 'rescued in ' .. now() - began .. ' ms')
+      note(f, 'typed from the lost text, after ' .. now() - began .. ' ms')
       failures[f.key] = nil
       sf.speak('Typed')
       return
     end
-    note(f, 'lost text was not taken')
+    note(f, 'NOT typed: the box refused the lost text')
     failures[f.key] = { 2, now() }
   else
     if opened then hide() end
-    note(f, 'nothing to rescue')
+    note(f, 'nothing was lost: no text, or the app threw it away')
     -- Someone who only looked into the box closes it sooner. Two long tries within three minutes count.
     local before = failures[f.key]
     local n = before and now() - before[2] < 180000 and before[1] or 0
@@ -575,6 +610,7 @@ local function rescue(f)
   end
   if failures[f.key][1] >= 2 then
     failures[f.key] = nil
+    note(f, 'opening the plain box')
     sf.speak('This box does not take Braille typing. Type it here')
     sf.sleep(300)
     box()
@@ -600,18 +636,31 @@ local function watch()
       end
       if not f or shell and shell.opening then return end
       local open_for = now() - f.at
+      local closed = now()
+      local secs = string.format('open %.1f s, ', open_for / 1000)
       if wait(f, 600) then
         failures[f.key] = nil
+        note(f, secs .. (changed >= f.at and changed < closed and 'typed' or 'typed, after ' .. now() - closed .. ' ms'))
         return
       end
-      if open_for < 1200 then return end          -- opened and closed at once
+      if open_for < 1200 then note(f, secs .. 'closed without text') return end          -- opened and closed at once
       f.long = open_for > 3000
+      note(f, secs .. 'NOT typed, looking for the lost text')
       busy = true
       rescue(f)
     end)
     watching, busy = false, false
     if not ok then sf.log.warn('braille-typing', tostring(why)) note(nil, 'error ' .. tostring(why):sub(1, 120)) end
   end)
+end
+
+-- From the SandFly menu: "log" copies it.
+function M.run(mode)
+  if mode ~= 'log' then return false end
+  local all = sf.storage.get('typing.log') or {}
+  if #all == 0 then sf.speak('Nothing typed in Braille yet') return end
+  sf.clipboard.set('Typing log, setup ' .. tostring(shell and shell.setup) .. '\n' .. table.concat(all, '\n'))
+  sf.speak('Typing log copied, ' .. #all .. ' lines')
 end
 
 function M.start()
@@ -628,6 +677,7 @@ return M
 end)()
 
 sf.onCommand('type', function() typing.run() end)
+sf.onCommand('log', function() every.run('log') end)
 sf.onActions(function(item) return typing.actions(item) end)
 dialogs.start()
 typing.start()
