@@ -72,7 +72,7 @@ License: GPL 2.0, as the add-on. The Nepali dictionary has its own license, in t
 2. Move through the screen. Each item is read in your language.
 3. Swipe left then up again to turn it off.
 
-It translates from any language into English until you choose others: open the SandFly menu, **Translator**, or run **Choose the language to translate from** and **Choose the language to translate into** in **Commands** > **Scripts**. **Translate the item you were on**, also there, translates one item without turning it on.
+It translates from any language into English until you choose others: open the SandFly menu, **Translator**, then **Translate from** or **Translate to**. Each opens a list with a search field. Or run **Choose the language to translate from** and **Choose the language to translate into** in **Commands** > **Scripts**. **Translate the item you were on**, also there, translates one item without turning it on.
 
 - All texts of a screen are sent together, so most items are ready before you reach them. An item that isn't ready within 3.5 seconds is read as it is.
 - It uses the fastest service that has a key, and the next one when that one doesn't answer. The same window has **Translation service and key** and **Test the speed**.
