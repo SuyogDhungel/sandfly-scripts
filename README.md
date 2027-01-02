@@ -14,7 +14,7 @@ With **Update scripts automatically** on, SandFly checks for new versions once a
 
 | Script | What it does |
 | --- | --- |
-| [Nepali Reader](suyog-nepali-reader.zip) | Reads Preeti, Kantipur, Sagarmatha, Himali, PCS Nepali, Kruti Dev and other old fonts as proper Nepali, and repairs jumbled Nepali from PDFs. The [Nepali Reader](https://github.com/SuyogDhungel/nepaliReader) add-on of NVDA, for SandFly. Works offline. |
+| [Nepali Reader](suyog-nepali-reader.zip) | Reads Preeti, Kantipur, Sagarmatha, Himali, PCS Nepali, Kruti Dev and other old fonts as proper Nepali, and repairs jumbled Nepali. Works while a PDF is open, in any app, and leaves everything else alone. The [Nepali Reader](https://github.com/SuyogDhungel/nepaliReader) add-on of NVDA, for SandFly. Works offline. |
 | [Translator](suyog-translator.zip) | Swipe left then up, and every item you focus is read in your language, as the automatic translation of Jieshuo does. Over 110 languages, Nepali too. Uses Microsoft Translator, Google Cloud Translation or Google Gemini, with your own key. |
 | [Button names](suyog-button-names.zip) | Gives names to buttons that apps left without one. |
 | [Shortcut swipes](suyog-shortcut-swipes.lua) | Swipe up or down to end or answer calls, press Cancel or OK, Previous or Next, or buttons you name yourself, as the shortcut gestures of Jieshuo do. |
@@ -50,13 +50,13 @@ To save battery, the ringing part does nothing until Android tells that a call c
 
 ## Nepali Reader
 
-Nepali mode is on once the script is installed. Open the SandFly menu and choose **Nepali Reader**:
+Nepali mode is on once the script is installed. It works only while a PDF is open, in whatever app: a PDF viewer, Drive, Gmail, WhatsApp, a browser. Outside PDFs, nothing is changed. Open the SandFly menu and choose **Nepali Reader**:
 
 - **Nepali mode**: on or off. Off, everything is read as without the script.
 - **Copy the item you were on, as Unicode Nepali**
 - **Convert copied text to Unicode Nepali**: copy Preeti text in any app, then choose this. The result is copied and read.
 - **Old Nepali fonts** (automatic, always, off) and **Usual old font**
-- **Repair jumbled Unicode Nepali**: doubled, lost or misplaced signs are put right, in any app.
+- **Repair jumbled Unicode Nepali**: doubled, lost or misplaced signs are put right, in PDFs.
 - **Compare damaged text with the printed page**: some PDFs hold wrong letters, such as लमलि where मिति is printed. The phone recognizes the text on the screen, offline, and the script learns the right words from it for the whole document. Needs Android 11 or later.
 - **Copy a problem report**: the last 10 texts it changed, to send when something is read wrong. Read it before you send it.
 
